@@ -12,6 +12,7 @@
 #[cfg(any(test, kani))]
 mod model;
 mod query;
+pub mod review_history;
 
 pub use query::{
     Comment, InboxSummary, OpenThreadOnMyReview, ReviewAwaitingVote, ReviewDetail, ReviewSummary,
@@ -32,7 +33,7 @@ use crate::events::{
     ReviewCreated, ReviewMerged, ReviewRetargeted, ReviewerVoted, ReviewersRequested,
     ThreadCreated, ThreadReopened, ThreadResolved,
 };
-use crate::log::{list_review_ids, read_all_reviews, AppendLog, ReviewLog};
+use crate::log::{list_review_ids, read_reviews_in_log_order, AppendLog, ReviewLog};
 use crate::scm::BackendDetection;
 
 static EMITTED_WARNING_KEYS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -464,6 +465,17 @@ impl ProjectionDb {
             params![review_id],
         )?;
         Ok(())
+    }
+
+    pub(crate) fn review_history_prefix(&self, review_id: &str) -> Result<Option<(usize, String)>> {
+        self.conn
+            .query_row(
+                "SELECT line_count, prefix_hash FROM review_file_state WHERE review_id = ?",
+                [review_id],
+                |row| Ok((row.get::<_, i64>(0)? as usize, row.get(1)?)),
+            )
+            .optional()
+            .context("Failed to load review history prefix")
     }
 }
 
@@ -1567,8 +1579,8 @@ fn filter_orphaned_events_with_projection(
 ///
 /// Wipes all data and re-applies all events from all review logs.
 pub fn rebuild_from_review_logs(db: &ProjectionDb, seal_root: &Path) -> Result<usize> {
-    // Read all events from all review logs
-    let all_events = read_all_reviews(seal_root)?;
+    // Preserve causality within each review even when writers' clocks differ.
+    let all_events = read_reviews_in_log_order(seal_root)?;
 
     if all_events.is_empty() {
         return Ok(0);
@@ -2192,6 +2204,7 @@ mod tests {
                 file_path: "src/main.rs".to_string(),
                 selection: CodeSelection::range(10, 20),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         )
     }
@@ -2439,6 +2452,8 @@ mod tests {
                 Event::ThreadResolved(ThreadResolved {
                     thread_id: "th-001".to_string(),
                     reason: Some("Fixed".to_string()),
+                    resolution: None,
+                    reference: None,
                 }),
             ),
         )
@@ -2462,6 +2477,7 @@ mod tests {
                 Event::ThreadReopened(ThreadReopened {
                     thread_id: "th-001".to_string(),
                     reason: Some("Not actually fixed".to_string()),
+                    reference: None,
                 }),
             ),
         )
@@ -2626,6 +2642,7 @@ mod tests {
                 file_path: "src/lib.rs".to_string(),
                 selection: CodeSelection::line(42),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         );
         apply_event(&db, &event).unwrap();
@@ -2661,6 +2678,8 @@ mod tests {
                 Event::ThreadResolved(ThreadResolved {
                     thread_id: "th-001".to_string(),
                     reason: None,
+                    resolution: None,
+                    reference: None,
                 }),
             ),
         )
@@ -2729,6 +2748,8 @@ mod tests {
                 vote: VoteType::Block,
                 reason: Some(reason.to_string()),
                 target_commit: None,
+                vote_id: None,
+                blocking_threads: None,
             }),
         )
     }
@@ -2742,6 +2763,8 @@ mod tests {
                 vote: VoteType::Lgtm,
                 reason: Some("Looks good".to_string()),
                 target_commit: None,
+                vote_id: None,
+                blocking_threads: None,
             }),
         )
     }
@@ -3082,6 +3105,8 @@ mod tests {
                     vote: crate::events::VoteType::Lgtm,
                     reason: None,
                     target_commit: Some("commit456".to_string()),
+                    vote_id: None,
+                    blocking_threads: None,
                 }),
             ),
         )
@@ -3698,6 +3723,8 @@ mod tests {
                     vote: VoteType::Block,
                     reason: Some("Needs fixes".to_string()),
                     target_commit: None,
+                    vote_id: None,
+                    blocking_threads: None,
                 }),
             ),
         )
@@ -3725,6 +3752,8 @@ mod tests {
                     vote: VoteType::Lgtm,
                     reason: Some("Looks good now".to_string()),
                     target_commit: None,
+                    vote_id: None,
+                    blocking_threads: None,
                 }),
             ),
         )
@@ -4010,6 +4039,8 @@ mod tests {
             Event::ThreadResolved(ThreadResolved {
                 thread_id: thread_id.to_string(),
                 reason: Some("Fixed".to_string()),
+                resolution: None,
+                reference: None,
             }),
         )
     }

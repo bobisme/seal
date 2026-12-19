@@ -1,10 +1,12 @@
 //! Review service — list, get, create, request reviewers, vote, approve, abandon, mark merged.
 
+use crate::events::ids::new_vote_id;
 use crate::events::{
     get_agent_identity, new_review_id, Event, EventEnvelope, ReviewAbandoned, ReviewApproved,
     ReviewCreated, ReviewMerged, ReviewRetargeted, ReviewerVoted, ReviewersRequested, VoteType,
 };
-use crate::log::{open_or_create_review, AppendLog};
+use crate::log::{open_or_create_review, AppendLog, ReviewLog};
+use crate::projection::review_history::ReviewHistory;
 use crate::projection::{ProjectionDb, ReviewDetail, ReviewSummary};
 use crate::scm::ScmRepo;
 
@@ -81,6 +83,20 @@ impl<'a> ReviewService<'a> {
     /// Get detailed information about a review, returning `None` if not found.
     pub fn get_optional(&self, review_id: &str) -> CoreResult<Option<ReviewDetail>> {
         self.db.get_review(review_id).map_err(CoreError::Internal)
+    }
+
+    /// Replay the review's stream for audit and verification, rejecting a
+    /// missing or regressed log instead of inferring history from the cache.
+    pub fn history(&self, review_id: &str, reviewer: Option<&str>) -> CoreResult<ReviewHistory> {
+        let log = ReviewLog::new(self.ctx.seal_root(), review_id).map_err(CoreError::Internal)?;
+        let prefix = self
+            .db
+            .review_history_prefix(review_id)
+            .map_err(CoreError::Internal)?;
+        let events = log
+            .read_history(prefix.as_ref())
+            .map_err(CoreError::Internal)?;
+        ReviewHistory::replay(review_id, events, reviewer).map_err(CoreError::Internal)
     }
 
     /// Create a new review.
@@ -368,6 +384,19 @@ impl<'a> ReviewService<'a> {
         author: Option<&str>,
         target_commit: Option<String>,
     ) -> CoreResult<()> {
+        self.record_vote(review_id, vote, reason, author, target_commit)
+            .map(drop)
+    }
+
+    /// Record a normal vote and return its audit identity.
+    pub fn record_vote(
+        &self,
+        review_id: &str,
+        vote: VoteType,
+        reason: Option<String>,
+        author: Option<&str>,
+        target_commit: Option<String>,
+    ) -> CoreResult<String> {
         let review = self.get(review_id)?;
         if review.status != "open" && review.status != "approved" {
             return Err(CoreError::InvalidReviewStatus {
@@ -379,6 +408,7 @@ impl<'a> ReviewService<'a> {
 
         let author_str = get_agent_identity(author).map_err(CoreError::Internal)?;
 
+        let vote_id = new_vote_id();
         let event = EventEnvelope::new(
             &author_str,
             Event::ReviewerVoted(ReviewerVoted {
@@ -386,6 +416,8 @@ impl<'a> ReviewService<'a> {
                 vote,
                 reason,
                 target_commit,
+                vote_id: Some(vote_id.clone()),
+                blocking_threads: (vote == VoteType::Lgtm).then(Vec::new),
             }),
         );
 
@@ -393,7 +425,54 @@ impl<'a> ReviewService<'a> {
             open_or_create_review(self.ctx.seal_root(), review_id).map_err(CoreError::Internal)?;
         log.append(&event).map_err(CoreError::Internal)?;
 
-        Ok(())
+        Ok(vote_id)
+    }
+
+    /// Record a BLOCK with an explicit set of findings. A closure and the vote
+    /// append share one log lock, so a racing resolve or retarget cannot
+    /// invalidate the check between validation and append.
+    pub fn block_with_threads(
+        &self,
+        scm: &dyn ScmRepo,
+        review_id: &str,
+        reason: String,
+        author: Option<&str>,
+        expected_target: &str,
+        blocking_threads: Vec<String>,
+    ) -> CoreResult<String> {
+        if reason.trim().is_empty() {
+            return Err(CoreError::Internal(anyhow::anyhow!(
+                "A linked BLOCK requires a reason"
+            )));
+        }
+        let author = get_agent_identity(author).map_err(CoreError::Internal)?;
+        let log = ReviewLog::new(self.ctx.seal_root(), review_id).map_err(CoreError::Internal)?;
+        let prefix = self
+            .db
+            .review_history_prefix(review_id)
+            .map_err(CoreError::Internal)?;
+        let vote_id = new_vote_id();
+        log.append_checked(prefix.as_ref(), |events| {
+            let history = ReviewHistory::replay(review_id, events, None)?;
+            history.ensure_active()?;
+            let target_commit = history.target_commit(scm)?;
+            if target_commit != expected_target {
+                anyhow::bail!("Review target changed while voting on {review_id}; inspect the new target and retry");
+            }
+            history.validate_blockers(&blocking_threads)?;
+            Ok([EventEnvelope::new(
+                author,
+                Event::ReviewerVoted(ReviewerVoted {
+                    review_id: review_id.to_string(),
+                    vote: VoteType::Block,
+                    reason: Some(reason),
+                    target_commit: Some(target_commit),
+                    vote_id: Some(vote_id.clone()),
+                    blocking_threads: Some(blocking_threads),
+                }),
+            )])
+        }).map_err(CoreError::Internal)?;
+        Ok(vote_id)
     }
 
     /// Approve a review.
@@ -757,6 +836,77 @@ mod tests {
                 Some(base_commit),
             )
             .expect("create review")
+    }
+
+    #[test]
+    fn linked_block_validates_the_log_even_when_the_projection_is_behind() {
+        let (dir, ctx, scm, base) = init_detached_git_context();
+        let review_id = create_review(&ctx, &scm, base.clone());
+        let target = git_head(dir.path());
+        let thread_id = ctx
+            .services()
+            .expect("services")
+            .threads()
+            .create(
+                &review_id,
+                "feature.txt",
+                crate::events::CodeSelection::line(1),
+                target.clone(),
+                Some("reviewer"),
+            )
+            .expect("create thread");
+        let services = ctx.services().expect("synced services");
+        let log = ReviewLog::new(dir.path(), &review_id).expect("log");
+
+        services
+            .threads()
+            .resolve(&thread_id, None, Some("author"))
+            .expect("resolve in log");
+        assert_eq!(
+            services
+                .threads()
+                .get(&thread_id)
+                .expect("cached thread")
+                .status,
+            "open"
+        );
+        let length = log.len().expect("log length");
+        let error = services
+            .reviews()
+            .block_with_threads(
+                &scm,
+                &review_id,
+                "Needs work".to_string(),
+                Some("reviewer"),
+                &target,
+                vec![thread_id],
+            )
+            .expect_err("resolved thread must not be accepted from a stale projection");
+        assert!(error.to_string().contains("is resolved"), "{error:#}");
+        assert_eq!(log.len().expect("log length"), length);
+
+        commit_file(dir.path(), "feature.txt", "updated\n", "new target");
+        services
+            .reviews()
+            .retarget(&scm, &review_id, Some("alice"), Some(&base))
+            .expect("retarget");
+        let length = log.len().expect("log length");
+        let error = services
+            .reviews()
+            .block_with_threads(
+                &scm,
+                &review_id,
+                "Needs work".to_string(),
+                Some("reviewer"),
+                &target,
+                Vec::new(),
+            )
+            .expect_err("previous target must not be used after retargeting");
+        assert!(
+            error.to_string().contains("Review target changed"),
+            "{error:#}"
+        );
+        assert_eq!(log.len().expect("log length"), length);
     }
 
     #[test]

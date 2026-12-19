@@ -267,13 +267,17 @@ impl JjRepo {
     ///
     /// # Errors
     ///
-    /// Returns an error if the jj command fails or the revset is invalid.
+    /// Returns an error if jj cannot resolve the revset to exactly one commit.
     pub fn get_commit_for_rev(&self, rev: &str) -> Result<String> {
         let output = self
-            .run_jj(&["log", "-r", rev, "--no-graph", "-T", "commit_id"])
+            .run_jj(&["log", "-r", rev, "--no-graph", "-T", r#"commit_id ++ "\n""#])
             .with_context(|| format!("Failed to get commit_id for {rev}"))?;
 
-        Ok(output.trim().to_string())
+        let mut commits = output.lines();
+        match (commits.next(), commits.next()) {
+            (Some(commit), None) if !commit.is_empty() => Ok(commit.to_string()),
+            _ => bail!("Expected exactly one commit for {rev}"),
+        }
     }
 
     /// Get the parent `commit_id` for a given commit.

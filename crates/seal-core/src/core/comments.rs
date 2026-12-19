@@ -2,10 +2,12 @@
 
 use crate::events::{
     get_agent_identity, make_comment_id, new_thread_id, CodeSelection, CommentAdded, Event,
-    EventEnvelope, ThreadCreated,
+    EventEnvelope, Finding, ThreadCreated,
 };
-use crate::log::{open_or_create_review, AppendLog};
+use crate::log::{open_or_create_review, AppendLog, ReviewLog};
+use crate::projection::review_history::ReviewHistory;
 use crate::projection::{Comment, ProjectionDb};
+use crate::scm::ScmRepo;
 
 use super::threads::validate_selection;
 use super::{CoreContext, CoreError, CoreResult};
@@ -161,6 +163,7 @@ impl<'a> CommentService<'a> {
                     file_path: file_path.to_string(),
                     selection,
                     commit_hash,
+                    finding: None,
                 }),
             );
 
@@ -191,6 +194,76 @@ impl<'a> CommentService<'a> {
             comment_id,
             thread_id,
             thread_created,
+        })
+    }
+
+    /// Create a finding with its own identity, even if another thread already
+    /// anchors to the same line. Resolve the target under the review log lock.
+    pub fn add_finding(
+        &self,
+        scm: &dyn ScmRepo,
+        review_id: &str,
+        file_path: &str,
+        selection: CodeSelection,
+        body: &str,
+        finding: Finding,
+        author: Option<&str>,
+    ) -> CoreResult<AddCommentResult> {
+        validate_selection(&selection)?;
+        for (field, value) in [
+            ("severity", &finding.severity),
+            ("category", &finding.category),
+        ] {
+            if value.as_ref().is_some_and(|value| value.trim().is_empty()) {
+                return Err(CoreError::Internal(anyhow::anyhow!(
+                    "Finding {field} must not be empty"
+                )));
+            }
+        }
+        let author = get_agent_identity(author).map_err(CoreError::Internal)?;
+        let log = ReviewLog::new(self.ctx.seal_root(), review_id).map_err(CoreError::Internal)?;
+        let prefix = self
+            .db
+            .review_history_prefix(review_id)
+            .map_err(CoreError::Internal)?;
+        let thread_id = new_thread_id();
+        let comment_id = make_comment_id(&thread_id, 1);
+        log.append_checked(prefix.as_ref(), |events| {
+            let history = ReviewHistory::replay(review_id, events, None)?;
+            history.ensure_active()?;
+            let commit_hash = history.target_commit(scm)?;
+            if !scm.file_exists(&commit_hash, file_path)? {
+                anyhow::bail!(
+                    "File does not exist in review {review_id} at {commit_hash}: {file_path}"
+                );
+            }
+            Ok([
+                EventEnvelope::new(
+                    &author,
+                    Event::ThreadCreated(ThreadCreated {
+                        thread_id: thread_id.clone(),
+                        review_id: review_id.to_string(),
+                        file_path: file_path.to_string(),
+                        selection,
+                        commit_hash,
+                        finding: Some(finding),
+                    }),
+                ),
+                EventEnvelope::new(
+                    &author,
+                    Event::CommentAdded(CommentAdded {
+                        comment_id: comment_id.clone(),
+                        thread_id: thread_id.clone(),
+                        body: body.to_string(),
+                    }),
+                ),
+            ])
+        })
+        .map_err(CoreError::Internal)?;
+        Ok(AddCommentResult {
+            comment_id,
+            thread_id,
+            thread_created: true,
         })
     }
 

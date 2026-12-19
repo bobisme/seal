@@ -53,6 +53,12 @@ pub fn new_thread_id() -> String {
     generate_valid_id(&thread_generator())
 }
 
+/// Generate an identity that remains stable across replay and log migration.
+pub(crate) fn new_vote_id() -> String {
+    let seed = u128::from_be_bytes(random_seed());
+    format!("vote-{seed:032x}")
+}
+
 /// Generate a comment ID as a child of a thread (e.g., "th-abc.1")
 #[must_use]
 pub fn make_comment_id(thread_id: &str, comment_number: u32) -> String {

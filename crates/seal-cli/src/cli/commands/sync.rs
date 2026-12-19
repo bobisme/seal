@@ -151,6 +151,7 @@ mod tests {
                 file_path: "src/main.rs".to_string(),
                 selection: CodeSelection::range(10, 20),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         ))
         .unwrap();

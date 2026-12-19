@@ -11,7 +11,7 @@
 //! workspaces, as each review has its own isolated event log.
 
 use std::fs::{self, File, OpenOptions};
-use std::io::{BufRead, BufReader, Seek, SeekFrom, Write};
+use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
 use anyhow::{bail, Context, Result};
@@ -496,6 +496,83 @@ impl ReviewLog {
         }
         Ok(())
     }
+
+    /// Read the existing stream in append order, checking the cached prefix
+    /// under the same lock. A missing stream is an error for history queries.
+    pub(crate) fn read_history(
+        &self,
+        prefix: Option<&(usize, String)>,
+    ) -> Result<Vec<EventEnvelope>> {
+        let path = self.path();
+        let file = File::open(&path)
+            .with_context(|| format!("Missing or unreadable review history: {}", path.display()))?;
+        file.lock_shared()
+            .context("Failed to acquire shared lock")?;
+        read_review_history(&file, prefix)
+    }
+
+    /// Read, validate and append to an existing stream in one exclusive lock.
+    /// The callback's failure leaves the file untouched.
+    pub(crate) fn append_checked<const N: usize>(
+        &self,
+        prefix: Option<&(usize, String)>,
+        build: impl FnOnce(Vec<EventEnvelope>) -> Result<[EventEnvelope; N]>,
+    ) -> Result<()> {
+        let path = self.path();
+        let mut file = OpenOptions::new()
+            .read(true)
+            .append(true)
+            .open(&path)
+            .with_context(|| format!("Failed to open review log: {}", path.display()))?;
+        file.lock_exclusive()
+            .context("Failed to acquire exclusive lock")?;
+        let events = build(read_review_history(&file, prefix)?)?;
+        file.seek(SeekFrom::End(-1))?;
+        let mut last_byte = [0];
+        file.read_exact(&mut last_byte)?;
+        // A valid final record might lack its newline (e.g. a manually restored
+        // stream). Keep that record separate from the newly appended event.
+        let mut records = if last_byte[0] == b'\n' {
+            String::new()
+        } else {
+            "\n".to_string()
+        };
+        for event in &events {
+            records.push_str(&event.to_json_line().context("Failed to serialize event")?);
+            records.push('\n');
+        }
+        file.write_all(records.as_bytes())
+            .context("Failed to write event to log")?;
+        file.flush().context("Failed to flush review log")
+    }
+}
+
+fn read_review_history(
+    file: &File,
+    prefix: Option<&(usize, String)>,
+) -> Result<Vec<EventEnvelope>> {
+    let mut events = Vec::new();
+    let mut hash: u64 = 0xcbf2_9ce4_8422_2325;
+    let mut line_count = 0;
+    for (idx, result) in BufReader::new(file).lines().enumerate() {
+        let line = result.with_context(|| format!("Failed to read review log line {}", idx + 1))?;
+        line_count += 1;
+        if prefix.is_some_and(|(count, _)| idx < *count) {
+            hash = fnv1a_hash(line.as_bytes()).wrapping_add(hash.wrapping_mul(31));
+        }
+        if !line.trim().is_empty() {
+            events.push(
+                EventEnvelope::from_json_line(&line)
+                    .with_context(|| format!("Failed to parse review log line {}", idx + 1))?,
+            );
+        }
+    }
+    if let Some((count, expected)) = prefix {
+        if line_count < *count || (*count > 0 && *expected != format!("{hash:016x}")) {
+            bail!("Review history was truncated or replaced since the last sync; inspect `seal sync` and recover the review log");
+        }
+    }
+    Ok(events)
 }
 
 impl AppendLog for ReviewLog {
@@ -696,6 +773,12 @@ pub fn list_review_ids(seal_root: &Path) -> Result<Vec<String>> {
 
 /// Read all events from all reviews, sorted by timestamp.
 pub fn read_all_reviews(seal_root: &Path) -> Result<Vec<EventEnvelope>> {
+    let mut events = read_reviews_in_log_order(seal_root)?;
+    events.sort_by_key(|event| event.ts);
+    Ok(events)
+}
+
+pub(crate) fn read_reviews_in_log_order(seal_root: &Path) -> Result<Vec<EventEnvelope>> {
     let review_ids = list_review_ids(seal_root)?;
     let mut all_events = Vec::new();
 
@@ -704,9 +787,6 @@ pub fn read_all_reviews(seal_root: &Path) -> Result<Vec<EventEnvelope>> {
         let events = log.read_all()?;
         all_events.extend(events);
     }
-
-    // Sort by timestamp
-    all_events.sort_by_key(|event| event.ts);
 
     Ok(all_events)
 }

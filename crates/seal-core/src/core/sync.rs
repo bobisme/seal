@@ -144,6 +144,8 @@ mod tests {
                 vote: VoteType::Lgtm,
                 reason: None,
                 target_commit: Some("c1".to_string()),
+                vote_id: None,
+                blocking_threads: None,
             }),
         );
         append(
@@ -169,6 +171,8 @@ mod tests {
                 vote: VoteType::Block,
                 reason: Some("needs work".to_string()),
                 target_commit: Some("c2".to_string()),
+                vote_id: None,
+                blocking_threads: None,
             }),
         );
         append(
@@ -181,6 +185,7 @@ mod tests {
                 file_path: "src/lib.rs".to_string(),
                 selection: CodeSelection::range(3, 7),
                 commit_hash: "c2".to_string(),
+                finding: None,
             }),
         );
         for n in 1..=2 {
@@ -202,6 +207,8 @@ mod tests {
             Event::ThreadResolved(ThreadResolved {
                 thread_id: thread_id.to_string(),
                 reason: Some("fixed".to_string()),
+                resolution: None,
+                reference: None,
             }),
         );
     }
@@ -329,6 +336,8 @@ mod tests {
                 vote: VoteType::Lgtm,
                 reason: None,
                 target_commit: Some("c2".to_string()),
+                vote_id: None,
+                blocking_threads: None,
             }),
         );
         append(
@@ -341,6 +350,7 @@ mod tests {
                 file_path: "src/stale.rs".to_string(),
                 selection: CodeSelection::line(1),
                 commit_hash: "c2".to_string(),
+                finding: None,
             }),
         );
         append(

@@ -508,6 +508,7 @@ mod tests {
                 file_path: "src/main.rs".to_string(),
                 selection: CodeSelection::line(42),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         )
     }
@@ -520,6 +521,8 @@ mod tests {
                 vote: VoteType::Lgtm,
                 reason: Some("Looks good".to_string()),
                 target_commit: None,
+                vote_id: None,
+                blocking_threads: None,
             }),
         )
     }
@@ -541,6 +544,8 @@ mod tests {
             Event::ThreadResolved(ThreadResolved {
                 thread_id: thread_id.to_string(),
                 reason: Some("Fixed".to_string()),
+                resolution: None,
+                reference: None,
             }),
         )
     }
@@ -551,6 +556,7 @@ mod tests {
             Event::ThreadReopened(ThreadReopened {
                 thread_id: thread_id.to_string(),
                 reason: Some("Not fixed".to_string()),
+                reference: None,
             }),
         )
     }

@@ -144,6 +144,11 @@ pub struct ReviewerVoted {
     /// tell whether the vote still covers the current code.
     #[serde(skip_serializing_if = "Option::is_none")]
     pub target_commit: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub vote_id: Option<String>,
+    /// `None` on an unlinked BLOCK; an empty list is an explicit set.
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub blocking_threads: Option<Vec<String>>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -227,6 +232,25 @@ pub struct ThreadCreated {
     pub selection: CodeSelection,
     /// Commit hash where the selection was made
     pub commit_hash: String,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub finding: Option<Finding>,
+}
+
+#[derive(Debug, Clone, Serialize, Deserialize)]
+pub struct Finding {
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub severity: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub category: Option<String>,
+}
+
+#[derive(Debug, Clone, Copy, Serialize, Deserialize)]
+#[cfg_attr(feature = "clap", derive(clap::ValueEnum))]
+#[serde(rename_all = "snake_case")]
+pub enum Resolution {
+    Fixed,
+    Deferred,
+    Dismissed,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -234,6 +258,10 @@ pub struct ThreadResolved {
     pub thread_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub resolution: Option<Resolution>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
 }
 
 #[derive(Debug, Clone, Serialize, Deserialize)]
@@ -241,6 +269,8 @@ pub struct ThreadReopened {
     pub thread_id: String,
     #[serde(skip_serializing_if = "Option::is_none")]
     pub reason: Option<String>,
+    #[serde(skip_serializing_if = "Option::is_none")]
+    pub reference: Option<String>,
 }
 
 // ============================================================================
@@ -397,6 +427,7 @@ mod tests {
             file_path: "src/main.rs".to_string(),
             selection: CodeSelection::range(10, 15),
             commit_hash: "abc123".to_string(),
+            finding: None,
         });
 
         let envelope = EventEnvelope::new("agent", event);

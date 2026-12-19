@@ -68,6 +68,8 @@ fn reviewer_voted(review_id: &str, reviewer: &str, vote: VoteType, tag: usize) -
             // content instead of silently swapping identical lines.
             reason: Some(format!("reason-{tag}")),
             target_commit: None,
+            vote_id: None,
+            blocking_threads: None,
         }),
     )
 }
@@ -81,6 +83,7 @@ fn thread_created(review_id: &str, thread_id: &str) -> EventEnvelope {
             file_path: "src/main.rs".to_string(),
             selection: CodeSelection::range(1, 3),
             commit_hash: "abc123".to_string(),
+            finding: None,
         }),
     )
 }

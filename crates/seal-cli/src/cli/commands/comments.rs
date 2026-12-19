@@ -9,6 +9,7 @@ use crate::cli::commands::helpers::{
 };
 use crate::cli::commands::threads::parse_line_selection;
 use crate::output::{Formatter, OutputFormat};
+use seal_core::events::Finding;
 use seal_core::scm::ScmRepo;
 
 /// Add a comment to a thread.
@@ -64,6 +65,7 @@ pub fn run_comment(
     file: &str,
     line: &str,
     message: &str,
+    finding: Option<Finding>,
     author: Option<&str>,
     format: OutputFormat,
 ) -> Result<()> {
@@ -88,30 +90,28 @@ pub fn run_comment(
     let selection = parse_line_selection(line)?;
     let start_line = i64::from(selection.start_line());
 
-    // Check if file exists when a new thread would be needed
-    let needs_new_thread = services
-        .threads()
-        .find_at_location(review_id, file, start_line)?
-        .is_none();
-    if needs_new_thread {
+    let result = if let Some(finding) = finding {
+        services
+            .comments()
+            .add_finding(scm, review_id, file, selection, message, finding, author)?
+    } else {
         let commit_hash = resolve_review_thread_commit(scm, &review);
-        if !scm.file_exists(&commit_hash, file)? {
+        let needs_new_thread = services
+            .threads()
+            .find_at_location(review_id, file, start_line)?
+            .is_none();
+        if needs_new_thread && !scm.file_exists(&commit_hash, file)? {
             bail!("File does not exist in review {review_id} at {commit_hash}: {file}");
         }
-    }
-
-    // Resolve commit for thread creation
-    let commit_hash = resolve_review_thread_commit(scm, &review);
-
-    // Use core service to add comment (handles thread creation if needed)
-    let result = services.comments().add_to_review(
-        review_id,
-        file,
-        selection,
-        message,
-        commit_hash,
-        author,
-    )?;
+        services.comments().add_to_review(
+            review_id,
+            file,
+            selection,
+            message,
+            commit_hash,
+            author,
+        )?
+    };
 
     let author_str = seal_core::events::get_agent_identity(author)?;
 

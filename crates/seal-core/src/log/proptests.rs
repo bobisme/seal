@@ -79,6 +79,8 @@ fn arb_event_json() -> impl Strategy<Value = String> {
                 vote: VoteType::Lgtm,
                 reason: None,
                 target_commit: None,
+                vote_id: None,
+                blocking_threads: None,
             }),
             _ => Event::ThreadCreated(ThreadCreated {
                 thread_id: format!("th-{review_id}"),
@@ -86,6 +88,7 @@ fn arb_event_json() -> impl Strategy<Value = String> {
                 file_path: "src/main.rs".to_string(),
                 selection: CodeSelection::line(1),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         };
         EventEnvelope::new(author, event).to_json_line().unwrap()

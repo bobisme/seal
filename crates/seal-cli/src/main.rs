@@ -4,6 +4,9 @@ use anyhow::Result;
 use clap::Parser;
 use std::env;
 
+use seal_cli::cli::commands::rereview::{
+    run_capabilities, run_incremental_diff, run_rounds, run_verify,
+};
 use seal_cli::cli::commands::{
     run_agents_init, run_agents_show, run_block, run_comment, run_comments_add, run_comments_list,
     run_diff, run_doctor, run_inbox, run_init, run_lgtm, run_migrate, run_review,
@@ -30,6 +33,9 @@ fn resolve_identity(cli: &Cli) -> Option<String> {
 fn main() -> Result<()> {
     let _telemetry = seal_cli::telemetry::init();
     let cli = Cli::parse();
+    if matches!(cli.command, Commands::Capabilities) {
+        return run_capabilities(cli.output_format());
+    }
 
     // We need two paths:
     // 1. seal_root: where .seal/ lives (workspace-local, so changes are tracked in workspace)
@@ -69,6 +75,7 @@ fn main() -> Result<()> {
     let identity = resolve_identity(&cli);
 
     match cli.command {
+        Commands::Capabilities => unreachable!("handled before repository detection"),
         Commands::Init => {
             run_init(&seal_root)?;
         }
@@ -147,6 +154,19 @@ fn main() -> Result<()> {
             }
             ReviewsCommands::Show { review_id } => {
                 run_reviews_show(&seal_root, &review_id, format)?;
+            }
+            ReviewsCommands::Verify {
+                review_id,
+                reviewer,
+            } => {
+                let scm = resolve_backend(&workspace_root, scm_preference)?;
+                run_verify(&seal_root, scm.as_ref(), &review_id, &reviewer, format)?;
+            }
+            ReviewsCommands::Rounds {
+                review_id,
+                reviewer,
+            } => {
+                run_rounds(&seal_root, &review_id, &reviewer, format)?;
             }
             ReviewsCommands::Request {
                 review_id,
@@ -276,6 +296,8 @@ fn main() -> Result<()> {
                 all,
                 file,
                 reason,
+                disposition,
+                reference,
             } => {
                 run_threads_resolve(
                     &seal_root,
@@ -283,12 +305,25 @@ fn main() -> Result<()> {
                     all,
                     file.as_deref(),
                     reason,
+                    disposition,
+                    reference,
                     identity.as_deref(),
                     format,
                 )?;
             }
-            ThreadsCommands::Reopen { thread_id, reason } => {
-                run_threads_reopen(&seal_root, &thread_id, reason, identity.as_deref(), format)?;
+            ThreadsCommands::Reopen {
+                thread_id,
+                reason,
+                reference,
+            } => {
+                run_threads_reopen(
+                    &seal_root,
+                    &thread_id,
+                    reason,
+                    reference,
+                    identity.as_deref(),
+                    format,
+                )?;
             }
         },
 
@@ -323,9 +358,17 @@ fn main() -> Result<()> {
             )?;
         }
 
-        Commands::Diff { review_id } => {
+        Commands::Diff {
+            review_id,
+            reviewer,
+            ..
+        } => {
             let scm = resolve_backend(&workspace_root, scm_preference)?;
-            run_diff(&seal_root, scm.as_ref(), &review_id, format)?;
+            if let Some(reviewer) = reviewer {
+                run_incremental_diff(&seal_root, scm.as_ref(), &review_id, &reviewer, format)?;
+            } else {
+                run_diff(&seal_root, scm.as_ref(), &review_id, format)?;
+            }
         }
 
         Commands::Ui => {
@@ -340,6 +383,8 @@ fn main() -> Result<()> {
             file,
             line,
             message,
+            severity,
+            category,
         } => {
             let scm = resolve_backend(&workspace_root, scm_preference)?;
             run_comment(
@@ -349,6 +394,11 @@ fn main() -> Result<()> {
                 &file,
                 &line,
                 &message,
+                if severity.is_some() || category.is_some() {
+                    Some(seal_core::events::Finding { severity, category })
+                } else {
+                    None
+                },
                 identity.as_deref(),
                 format,
             )?;
@@ -366,13 +416,24 @@ fn main() -> Result<()> {
             )?;
         }
 
-        Commands::Block { review_id, reason } => {
+        Commands::Block {
+            review_id,
+            reason,
+            threads,
+        } => {
             let scm = resolve_backend(&workspace_root, scm_preference)?;
             run_block(
                 &seal_root,
                 scm.as_ref(),
                 &review_id,
                 reason,
+                threads.map(|csv| {
+                    if csv.is_empty() {
+                        Vec::new()
+                    } else {
+                        csv.split(',').map(|id| id.trim().to_string()).collect()
+                    }
+                }),
                 identity.as_deref(),
                 format,
             )?;

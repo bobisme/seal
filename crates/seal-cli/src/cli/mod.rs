@@ -88,6 +88,9 @@ pub enum Commands {
     /// Health check - verify SCM detection, .seal/, and sync status
     Doctor,
 
+    /// List supported machine-readable API versions (works outside a repository)
+    Capabilities,
+
     /// Migrate from v1 (single events.jsonl) to v2 (per-review event logs)
     Migrate {
         /// Show what would be migrated without making changes
@@ -134,6 +137,14 @@ pub enum Commands {
     Diff {
         /// Review ID
         review_id: String,
+
+        /// Compare the review target to this reviewer's last vote
+        #[arg(long, requires = "reviewer")]
+        since_last_vote: bool,
+
+        /// Reviewer whose vote sets the comparison baseline
+        #[arg(long, requires = "since_last_vote")]
+        reviewer: Option<String>,
     },
 
     /// Interactive UI for browsing reviews
@@ -151,6 +162,14 @@ pub enum Commands {
         /// Line number or range (e.g., "42" or "10-20")
         #[arg(long, visible_alias = "lines")]
         line: String,
+
+        /// Severity of a new finding (reviewer-supplied)
+        #[arg(long)]
+        severity: Option<String>,
+
+        /// Category of a new finding (e.g., regression, pre-existing, unknown)
+        #[arg(long)]
+        category: Option<String>,
 
         /// Comment message
         #[arg(value_name = "MESSAGE")]
@@ -175,6 +194,10 @@ pub enum Commands {
         /// Reason for blocking (required)
         #[arg(long = "reason", short = 'r')]
         reason: String,
+
+        /// Comma-separated IDs of open threads in this review (pass '' for an explicit empty set)
+        #[arg(long)]
+        threads: Option<String>,
     },
 
     /// Show full review with all threads and comments
@@ -318,6 +341,20 @@ pub enum ReviewsCommands {
     Show {
         /// Review ID
         review_id: String,
+    },
+
+    /// Show the previous vote, its findings, and the exact diff to verify
+    Verify {
+        review_id: String,
+        #[arg(long)]
+        reviewer: String,
+    },
+
+    /// Show a reviewer's votes and blocker changes in event order
+    Rounds {
+        review_id: String,
+        #[arg(long)]
+        reviewer: String,
     },
 
     /// Request reviewers for a review
@@ -477,6 +514,14 @@ pub enum ThreadsCommands {
         /// Reason for resolving
         #[arg(long)]
         reason: Option<String>,
+
+        /// Structured resolution (omitting this leaves the disposition unknown)
+        #[arg(long, requires = "reason")]
+        disposition: Option<seal_core::events::Resolution>,
+
+        /// External follow-up reference (issue ID, URL, etc.)
+        #[arg(long, requires = "disposition")]
+        reference: Option<String>,
     },
 
     /// Reopen a resolved thread
@@ -487,6 +532,10 @@ pub enum ThreadsCommands {
         /// Reason for reopening
         #[arg(long)]
         reason: Option<String>,
+
+        /// External follow-up reference (issue ID, URL, etc.)
+        #[arg(long, requires = "reason")]
+        reference: Option<String>,
     },
 }
 

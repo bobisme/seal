@@ -948,6 +948,8 @@ mod tests {
                         },
                         reason: reason.map(|i| format!("why{i}")),
                         target_commit: commit.map(|i| s(COMMITS[i])),
+                        vote_id: None,
+                        blocking_threads: None,
                     }),
                 ),
                 Self::Approve {
@@ -1000,6 +1002,7 @@ mod tests {
                         } else {
                             CodeSelection::line(*line)
                         },
+                        finding: None,
                         commit_hash: s("c0"),
                     }),
                 ),
@@ -1012,6 +1015,8 @@ mod tests {
                     Event::ThreadResolved(ThreadResolved {
                         thread_id: s(THREADS[*thread]),
                         reason: reason.map(|i| format!("why{i}")),
+                        resolution: None,
+                        reference: None,
                     }),
                 ),
                 Self::Reopen {
@@ -1023,6 +1028,7 @@ mod tests {
                     Event::ThreadReopened(ThreadReopened {
                         thread_id: s(THREADS[*thread]),
                         reason: reason.map(|i| format!("why{i}")),
+                        reference: None,
                     }),
                 ),
                 Self::Comment {

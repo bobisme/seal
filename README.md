@@ -77,6 +77,15 @@ run `seal reviews retarget <id>` as the review author. Seal records the old and 
 reopens the review, and clears effective votes. Then request reviewers again. This keeps one
 audit trail while requiring every approval to cover the new code.
 
+## Focused re-reviews
+
+Link a BLOCK to open threads with `seal block <id> --threads <thread-id>,<thread-id> -r "..."`.
+After the author retargets the review, run `seal reviews verify <id> --reviewer <name>`
+to see that reviewer's previous blockers, the author's replies, and the changes since the
+last vote. `seal reviews rounds <id> --reviewer <name>` shows blocker churn across votes.
+See [Focused re-reviews](docs/focused-rereviews.md) for dispositions, JSON examples, and
+how to check API support.
+
 ## TUI for Humans
 
 ![seal review detail](https://raw.githubusercontent.com/bobisme/seal/main/images/review.webp)

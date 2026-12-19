@@ -1,8 +1,8 @@
 //! Thread service — create, list, resolve, reopen.
 
 use crate::events::{
-    get_agent_identity, new_thread_id, CodeSelection, Event, EventEnvelope, ThreadCreated,
-    ThreadReopened, ThreadResolved,
+    get_agent_identity, new_thread_id, CodeSelection, Event, EventEnvelope, Resolution,
+    ThreadCreated, ThreadReopened, ThreadResolved,
 };
 use crate::log::{open_or_create_review, AppendLog};
 use crate::projection::{ProjectionDb, ThreadDetail, ThreadSummary};
@@ -120,6 +120,7 @@ impl<'a> ThreadService<'a> {
                 file_path: file_path.to_string(),
                 selection,
                 commit_hash,
+                finding: None,
             }),
         );
 
@@ -149,6 +150,35 @@ impl<'a> ThreadService<'a> {
         reason: Option<String>,
         author: Option<&str>,
     ) -> CoreResult<()> {
+        self.resolve_with_disposition(thread_id, reason, None, None, author)
+    }
+
+    /// Resolve with a structured disposition and optional follow-up reference.
+    pub fn resolve_with_disposition(
+        &self,
+        thread_id: &str,
+        reason: Option<String>,
+        resolution: Option<Resolution>,
+        reference: Option<String>,
+        author: Option<&str>,
+    ) -> CoreResult<()> {
+        if resolution.is_some()
+            && reason
+                .as_ref()
+                .is_none_or(|reason| reason.trim().is_empty())
+        {
+            return Err(CoreError::Internal(anyhow::anyhow!(
+                "A structured disposition requires a reason"
+            )));
+        }
+        if reference
+            .as_ref()
+            .is_some_and(|reference| resolution.is_none() || reference.trim().is_empty())
+        {
+            return Err(CoreError::Internal(anyhow::anyhow!(
+                "A reference must be nonempty and requires a structured disposition"
+            )));
+        }
         let thread = self.get(thread_id)?;
         self.ensure_review_accepts_thread_changes(&thread.review_id)?;
 
@@ -167,6 +197,8 @@ impl<'a> ThreadService<'a> {
             Event::ThreadResolved(ThreadResolved {
                 thread_id: thread_id.to_string(),
                 reason,
+                resolution,
+                reference,
             }),
         );
 
@@ -184,6 +216,27 @@ impl<'a> ThreadService<'a> {
         reason: Option<String>,
         author: Option<&str>,
     ) -> CoreResult<()> {
+        self.reopen_with_reference(thread_id, reason, None, author)
+    }
+
+    /// Reopen a resolved thread with an optional follow-up reference.
+    pub fn reopen_with_reference(
+        &self,
+        thread_id: &str,
+        reason: Option<String>,
+        reference: Option<String>,
+        author: Option<&str>,
+    ) -> CoreResult<()> {
+        if reference.as_ref().is_some_and(|reference| {
+            reference.trim().is_empty()
+                || reason
+                    .as_ref()
+                    .is_none_or(|reason| reason.trim().is_empty())
+        }) {
+            return Err(CoreError::Internal(anyhow::anyhow!(
+                "A reopening reference must be nonempty and requires a reason"
+            )));
+        }
         let thread = self.get(thread_id)?;
         self.ensure_review_accepts_thread_changes(&thread.review_id)?;
 
@@ -202,6 +255,7 @@ impl<'a> ThreadService<'a> {
             Event::ThreadReopened(ThreadReopened {
                 thread_id: thread_id.to_string(),
                 reason,
+                reference,
             }),
         );
 
@@ -260,6 +314,7 @@ mod tests {
                 file_path: "src/lib.rs".to_string(),
                 selection: CodeSelection::line(12),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         );
         open_or_create_review(ctx.seal_root(), review_id)

@@ -901,6 +901,7 @@ mod tests {
                 file_path: file.to_string(),
                 selection: CodeSelection::line(line),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         )
     }
@@ -920,6 +921,7 @@ mod tests {
                 file_path: file.to_string(),
                 selection: CodeSelection::range(start, end),
                 commit_hash: "abc123".to_string(),
+                finding: None,
             }),
         )
     }
@@ -1044,6 +1046,8 @@ mod tests {
                 Event::ThreadResolved(ThreadResolved {
                     thread_id: "th-001".to_string(),
                     reason: None,
+                    resolution: None,
+                    reference: None,
                 }),
             ),
         )
@@ -1205,6 +1209,8 @@ mod tests {
                 Event::ThreadResolved(ThreadResolved {
                     thread_id: "th-001".to_string(),
                     reason: None,
+                    resolution: None,
+                    reference: None,
                 }),
             ),
         )
@@ -1325,6 +1331,8 @@ mod tests {
                 Event::ThreadResolved(ThreadResolved {
                     thread_id: "th-001".to_string(),
                     reason: Some("Fixed the issue".to_string()),
+                    resolution: None,
+                    reference: None,
                 }),
             ),
         )
@@ -1399,6 +1407,8 @@ mod tests {
                 vote,
                 reason: None,
                 target_commit: None,
+                vote_id: None,
+                blocking_threads: None,
             }),
         )
     }
@@ -1513,6 +1523,8 @@ mod tests {
                 vote,
                 reason: None,
                 target_commit: None,
+                vote_id: None,
+                blocking_threads: None,
             }),
         }
     }
@@ -1883,6 +1895,8 @@ mod tests {
                 Event::ThreadResolved(crate::events::ThreadResolved {
                     thread_id: "th-001".to_string(),
                     reason: Some("Fixed".to_string()),
+                    resolution: None,
+                    reference: None,
                 }),
             ),
         )

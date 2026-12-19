@@ -10,7 +10,7 @@ use crate::cli::commands::helpers::{
 use crate::cli::commands::reviews::thread_line_label;
 use crate::output::{Formatter, OutputFormat};
 use seal_core::anchor::{AnchorLocation, AnchorLocator};
-use seal_core::events::CodeSelection;
+use seal_core::events::{CodeSelection, Resolution};
 use seal_core::jj::context::{extract_context, format_context};
 use seal_core::projection::ThreadSummary;
 use seal_core::scm::ScmRepo;
@@ -330,22 +330,34 @@ pub fn run_threads_show(
             if conversation {
                 // Conversation format: human-readable with timestamps
                 print_conversation(&t, &location, code_context.as_ref(), use_color);
-            } else if matches!(format, OutputFormat::Json) {
-                // For JSON, include context as structured data
+            } else {
                 let mut result = thread_with_location(&t, &location, &target_commit)?;
-                if let Some(ctx) = code_context {
-                    result["code_context"] = serde_json::to_value(&ctx)?;
+                match services.reviews().history(&t.review_id, None) {
+                    Ok(history) => {
+                        if let Some(thread) = history.threads.get(thread_id) {
+                            result["finding"] = serde_json::to_value(&thread.finding)?;
+                            result["first_reported_round"] =
+                                serde_json::json!(thread.first_reported_round);
+                            result["first_reported_target"] =
+                                serde_json::json!(thread.first_reported_target);
+                            result["disposition"] = serde_json::to_value(thread.disposition)?;
+                            result["disposition_history"] = serde_json::to_value(&thread.changes)?;
+                        }
+                    }
+                    Err(error) => result["history_error"] = serde_json::json!(format!("{error:#}")),
+                }
+                if matches!(format, OutputFormat::Json) {
+                    if let Some(ctx) = &code_context {
+                        result["code_context"] = serde_json::to_value(ctx)?;
+                    }
                 }
                 let formatter = Formatter::new(format);
                 formatter.print(&result)?;
-            } else {
-                // For text/pretty, print thread details then context
-                let formatter = Formatter::new(format);
-                formatter.print(&thread_with_location(&t, &location, &target_commit)?)?;
-
-                if let Some(ctx) = code_context {
-                    println!("\nCode context:");
-                    print!("{}", format_context(&ctx));
+                if !matches!(format, OutputFormat::Json) {
+                    if let Some(ctx) = code_context {
+                        println!("\nCode context:");
+                        print!("{}", format_context(&ctx));
+                    }
                 }
             }
         }
@@ -540,6 +552,8 @@ pub fn run_threads_resolve(
     all: bool,
     file: Option<&str>,
     reason: Option<String>,
+    disposition: Option<Resolution>,
+    reference: Option<String>,
     author: Option<&str>,
     format: OutputFormat,
 ) -> Result<()> {
@@ -569,9 +583,13 @@ pub fn run_threads_resolve(
                 .threads()
                 .list(&review.review_id, Some("open"), file)?;
             for thread in threads {
-                services
-                    .threads()
-                    .resolve(&thread.thread_id, reason.clone(), author)?;
+                services.threads().resolve_with_disposition(
+                    &thread.thread_id,
+                    reason.clone(),
+                    disposition,
+                    reference.clone(),
+                    author,
+                )?;
                 resolved_ids.push(thread.thread_id);
                 resolved_count += 1;
             }
@@ -588,7 +606,13 @@ pub fn run_threads_resolve(
             };
             drop(thread);
 
-            services.threads().resolve(tid, reason.clone(), author)?;
+            services.threads().resolve_with_disposition(
+                tid,
+                reason.clone(),
+                disposition,
+                reference.clone(),
+                author,
+            )?;
             resolved_ids.push(tid.clone());
             resolved_count += 1;
         }
@@ -598,6 +622,8 @@ pub fn run_threads_resolve(
         "resolved_count": resolved_count,
         "thread_ids": resolved_ids,
         "reason": reason,
+        "disposition": disposition,
+        "reference": reference,
     });
 
     let formatter = Formatter::new(format);
@@ -611,6 +637,7 @@ pub fn run_threads_reopen(
     repo_root: &Path,
     thread_id: &str,
     reason: Option<String>,
+    reference: Option<String>,
     author: Option<&str>,
     format: OutputFormat,
 ) -> Result<()> {
@@ -631,14 +658,18 @@ pub fn run_threads_reopen(
     };
     drop(thread);
 
-    services
-        .threads()
-        .reopen(thread_id, reason.clone(), author)?;
+    services.threads().reopen_with_reference(
+        thread_id,
+        reason.clone(),
+        reference.clone(),
+        author,
+    )?;
 
     let result = serde_json::json!({
         "thread_id": thread_id,
         "status": "open",
         "reason": reason,
+        "reference": reference,
     });
 
     let formatter = Formatter::new(format);

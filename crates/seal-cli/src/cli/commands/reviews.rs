@@ -612,6 +612,7 @@ pub fn run_lgtm(
         review_id,
         VoteType::Lgtm,
         message,
+        None,
         author,
         format,
     )
@@ -624,6 +625,7 @@ pub fn run_block(
     scm: &dyn ScmRepo,
     review_id: &str,
     reason: String,
+    threads: Option<Vec<String>>,
     author: Option<&str>,
     format: OutputFormat,
 ) -> Result<()> {
@@ -633,6 +635,7 @@ pub fn run_block(
         review_id,
         VoteType::Block,
         Some(reason),
+        threads,
         author,
         format,
     )
@@ -645,6 +648,7 @@ fn run_vote(
     review_id: &str,
     vote: VoteType,
     reason: Option<String>,
+    threads: Option<Vec<String>>,
     author: Option<&str>,
     format: OutputFormat,
 ) -> Result<()> {
@@ -670,15 +674,29 @@ fn run_vote(
     // which is what `seal diff` shows the reviewer. Commits on top of it in
     // this workspace were not shown, so the vote does not cover them; the
     // author runs `seal reviews retarget` to bring them into the review.
-    let voted_commit = resolve_target_commit(scm, &review);
-
-    services.reviews().vote(
-        review_id,
-        vote,
-        reason.clone(),
-        author,
-        Some(voted_commit.clone()),
-    )?;
+    let (vote_id, voted_commit) = if let Some(ids) = &threads {
+        let target = scm.commit_for_anchor(&review.scm_anchor)?;
+        let reason = reason.clone().context("A BLOCK requires a reason")?;
+        let vote_id = services.reviews().block_with_threads(
+            scm,
+            review_id,
+            reason,
+            author,
+            &target,
+            ids.clone(),
+        )?;
+        (vote_id, target)
+    } else {
+        let target = resolve_target_commit(scm, &review);
+        let vote_id = services.reviews().record_vote(
+            review_id,
+            vote,
+            reason.clone(),
+            author,
+            Some(target.clone()),
+        )?;
+        (vote_id, target)
+    };
 
     // Auto-approve on LGTM when the review is open, and re-approve when it is
     // already approved against older code. Without the second case a stale
@@ -711,6 +729,8 @@ fn run_vote(
         "reason": reason,
         "voter": author_str,
         "voted_commit": voted_commit,
+        "vote_id": vote_id,
+        "blocking_threads": if vote == VoteType::Lgtm { Some(Vec::new()) } else { threads },
     });
     if auto_approved {
         result["auto_approved"] = serde_json::json!(true);

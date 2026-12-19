@@ -6,6 +6,7 @@ pub mod doctor;
 pub mod helpers;
 pub mod init;
 pub mod migrate;
+pub mod rereview;
 pub mod reviews;
 pub mod sarif;
 pub mod status;
