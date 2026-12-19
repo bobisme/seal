@@ -166,7 +166,7 @@ Run `seal capabilities --format json`, even outside a repository:
 
 ```json
 {
-  "version": "0.30.2",
+  "version": "0.31.0",
   "capabilities": {"focused_rereview": 1}
 }
 ```

@@ -8,6 +8,25 @@ prior to v0.27.0, see the [git tags](https://github.com/bobisme/seal/tags).
 
 ## [Unreleased]
 
+## [0.31.0] - 2026-12-18
+
+### Added
+- `seal reviews verify <id> --reviewer <name>` shows prior blockers, author
+  replies, and the diff since that reviewer's last vote. First reviews use
+  the full persisted range. Missing history or fully ignored changes are
+  reported explicitly.
+- `seal block --threads` links a vote to open findings. `seal comment` accepts
+  `--severity` and `--category`, and thread resolutions can record a disposition,
+  reason, and follow-up reference.
+- `seal reviews rounds` reports blocker changes per reviewer. Use
+  `seal diff --since-last-vote --reviewer <name>` for the patch alone.
+- `seal capabilities --format json` advertises the
+  [focused re-review API](docs/focused-rereviews.md) as `focused_rereview: 1`.
+
+### Fixed
+- Projection rebuilds respect event order within each review when clocks differ.
+- `just check` passes on Rust 1.100.1 with the existing Clippy rules.
+
 ## [0.30.2] - 2026-11-27
 
 ### Fixed
@@ -181,7 +200,11 @@ migration is needed, and the database rebuilds from the event logs either way.
   - Output summarizes `imported` / `skipped_level` / `skipped_duplicate` /
     `skipped_missing_file` / `skipped_no_location` plus per-finding thread IDs.
 
-[Unreleased]: https://github.com/bobisme/seal/compare/v0.29.0...HEAD
+[Unreleased]: https://github.com/bobisme/seal/compare/v0.31.0...HEAD
+[0.31.0]: https://github.com/bobisme/seal/compare/v0.30.2...v0.31.0
+[0.30.2]: https://github.com/bobisme/seal/compare/v0.30.1...v0.30.2
+[0.30.1]: https://github.com/bobisme/seal/compare/v0.30.0...v0.30.1
+[0.30.0]: https://github.com/bobisme/seal/compare/v0.29.0...v0.30.0
 [0.29.0]: https://github.com/bobisme/seal/compare/v0.28.0...v0.29.0
 [0.28.0]: https://github.com/bobisme/seal/compare/v0.27.2...v0.28.0
 [0.27.2]: https://github.com/bobisme/seal/releases/tag/v0.27.2
