@@ -31,7 +31,15 @@ fn resolve_identity(cli: &Cli) -> Option<String> {
 }
 
 fn main() -> Result<()> {
-    let _telemetry = seal_cli::telemetry::init();
+    use tracing_subscriber::EnvFilter;
+    tracing_subscriber::fmt()
+        .with_env_filter(
+            EnvFilter::try_from_default_env().unwrap_or_else(|_| EnvFilter::new("warn")),
+        )
+        .with_writer(std::io::stderr)
+        .with_target(false)
+        .without_time()
+        .init();
     let cli = Cli::parse();
     if matches!(cli.command, Commands::Capabilities) {
         return run_capabilities(cli.output_format());

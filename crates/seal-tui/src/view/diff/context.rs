@@ -1,6 +1,6 @@
 //! Orphaned context building, rendering, and `calculate_context_ranges`.
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Style};
+use crate::render_backend::{OptimizedBuffer, Style, buffer_draw_text, buffer_fill_rect};
 
 use crate::db::ThreadSummary;
 use crate::layout::{CONTEXT_LINES, SBS_LINE_NUM_WIDTH};
@@ -15,7 +15,7 @@ use super::helpers::{
     selection_bg,
 };
 use super::text_util::{
-    draw_highlighted_text, draw_wrapped_line, wrap_content, HighlightContent, WrappedLine,
+    HighlightContent, WrappedLine, draw_highlighted_text, draw_wrapped_line, wrap_content,
 };
 use super::{DisplayItem, LineRange, LineRenderCtx, OrphanedContext, StreamCursor};
 
@@ -127,11 +127,11 @@ pub(super) fn build_context_items_from_ranges(
     let mut prev_end: Option<i64> = None;
 
     for range in ranges {
-        if let Some(pe) = prev_end {
-            if range.start > pe + 1 {
-                let gap = range.start - pe - 1;
-                display_items.push(DisplayItem::Separator(gap));
-            }
+        if let Some(pe) = prev_end
+            && range.start > pe + 1
+        {
+            let gap = range.start - pe - 1;
+            display_items.push(DisplayItem::Separator(gap));
         }
 
         for line_num in range.start..=range.end {
@@ -202,33 +202,33 @@ pub(super) fn emit_orphaned_context_section(
 
     let display_items = build_context_items_from_ranges(context.lines, ranges, context.start_line);
     for item in &display_items {
-        if let DisplayItem::Line { line_num, .. } = item {
-            if let Some(prev) = state.last_line_num.as_ref() {
-                for thread in &context.threads {
-                    let end = thread.effective_end();
-                    if !state.emitted_threads.contains(thread.thread_id.as_str())
-                        && end > *prev
-                        && end < *line_num
-                    {
-                        state.emitted_threads.insert(thread.thread_id.clone());
-                        state
-                            .thread_positions
-                            .borrow_mut()
-                            .insert(thread.thread_id.clone(), cursor.stream_row);
-                        if let Some(comments) = state.all_comments.get(&thread.thread_id) {
-                            let rows = comment_block_rows(thread, comments, comment_area);
-                            let is_cursor = cursor.is_cursor_at(rows);
-                            let hl = is_cursor || cursor.is_selected_at(rows);
-                            emit_comment_block(
-                                cursor,
-                                comment_area,
-                                thread,
-                                comments,
-                                hl,
-                                is_cursor,
-                                state.highlighter,
-                            );
-                        }
+        if let DisplayItem::Line { line_num, .. } = item
+            && let Some(prev) = state.last_line_num.as_ref()
+        {
+            for thread in &context.threads {
+                let end = thread.effective_end();
+                if !state.emitted_threads.contains(thread.thread_id.as_str())
+                    && end > *prev
+                    && end < *line_num
+                {
+                    state.emitted_threads.insert(thread.thread_id.clone());
+                    state
+                        .thread_positions
+                        .borrow_mut()
+                        .insert(thread.thread_id.clone(), cursor.stream_row);
+                    if let Some(comments) = state.all_comments.get(&thread.thread_id) {
+                        let rows = comment_block_rows(thread, comments, comment_area);
+                        let is_cursor = cursor.is_cursor_at(rows);
+                        let hl = is_cursor || cursor.is_selected_at(rows);
+                        emit_comment_block(
+                            cursor,
+                            comment_area,
+                            thread,
+                            comments,
+                            hl,
+                            is_cursor,
+                            state.highlighter,
+                        );
                     }
                 }
             }

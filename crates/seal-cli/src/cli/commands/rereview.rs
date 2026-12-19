@@ -2,7 +2,7 @@
 
 use std::path::Path;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Serialize;
 
 use crate::cli::commands::helpers::{ensure_initialized, open_services};
@@ -12,7 +12,7 @@ use seal_core::events::get_agent_identity;
 use seal_core::projection::review_history::{
     HistoricalThread, HistoryComment, ReviewHistory, ThreadIds,
 };
-use seal_core::scm::{git_diff_changed_paths, ScmRepo};
+use seal_core::scm::{ScmRepo, git_diff_changed_paths};
 use seal_core::sealignore::{AllFilesIgnoredError, SealIgnore};
 
 pub fn run_capabilities(format: OutputFormat) -> Result<()> {
@@ -179,7 +179,9 @@ pub fn run_incremental_diff(
     })();
     let (scope, diff) = match result {
         Ok(value) => value,
-        Err(error) => bail!("{error:#}\nTo inspect the full review explicitly, run `seal diff {review_id}` after verifying or recovering its range."),
+        Err(error) => bail!(
+            "{error:#}\nTo inspect the full review explicitly, run `seal diff {review_id}` after verifying or recovering its range."
+        ),
     };
     if matches!(format, OutputFormat::Json) {
         return Formatter::new(format).print(&serde_json::json!({
@@ -307,16 +309,16 @@ pub fn run_verify(
                             target,
                         )
                     });
-                    if let Some(location) = &location {
-                        if location.status == AnchorStatus::Unknown {
-                            missing.push(Missing {
-                                kind: "anchor_location",
-                                detail: format!(
-                                    "{id}: {}",
-                                    location.reason.as_deref().unwrap_or("cannot map anchor")
-                                ),
-                            });
-                        }
+                    if let Some(location) = &location
+                        && location.status == AnchorStatus::Unknown
+                    {
+                        missing.push(Missing {
+                            kind: "anchor_location",
+                            detail: format!(
+                                "{id}: {}",
+                                location.reason.as_deref().unwrap_or("cannot map anchor")
+                            ),
+                        });
                     }
                     Blocker {
                         thread,

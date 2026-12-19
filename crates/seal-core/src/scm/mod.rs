@@ -1,4 +1,4 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::path::{Component, Path, PathBuf};
 
 pub mod git;
@@ -212,19 +212,19 @@ pub fn git_diff_changed_paths(diff: &str) -> Vec<String> {
         offset += line.len() + 1;
 
         if line.starts_with("diff --git") {
-            if let Some(start) = current_start {
-                if let Some(path) = git_diff_section_path(&diff[start..byte_offset]) {
-                    paths.push(path.to_string());
-                }
+            if let Some(start) = current_start
+                && let Some(path) = git_diff_section_path(&diff[start..byte_offset])
+            {
+                paths.push(path.to_string());
             }
             current_start = Some(byte_offset);
         }
     }
 
-    if let Some(start) = current_start {
-        if let Some(path) = git_diff_section_path(&diff[start..]) {
-            paths.push(path.to_string());
-        }
+    if let Some(start) = current_start
+        && let Some(path) = git_diff_section_path(&diff[start..])
+    {
+        paths.push(path.to_string());
     }
 
     paths

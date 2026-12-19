@@ -1,6 +1,6 @@
 //! Side-by-side diff rendering (two-pane with left=old, right=new).
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Rgba, Style};
+use crate::render_backend::{OptimizedBuffer, Rgba, Style, buffer_draw_text, buffer_fill_rect};
 
 use crate::diff::DiffLineKind;
 use crate::layout::SBS_LINE_NUM_WIDTH;
@@ -10,7 +10,7 @@ use crate::theme::Theme;
 use super::helpers::{
     cursor_bg, cursor_fg, diff_content_width, diff_content_x, draw_diff_base_line, selection_bg,
 };
-use super::text_util::{draw_highlighted_text, draw_wrapped_line, HighlightContent, WrappedLine};
+use super::text_util::{HighlightContent, WrappedLine, draw_highlighted_text, draw_wrapped_line};
 use super::{LineRenderCtx, SideBySideLine, SideLine};
 
 /// Layout coordinates for one side of a side-by-side diff panel.
@@ -243,18 +243,18 @@ fn render_side_line_wrapped_row(
         }
 
         buffer_fill_rect(buffer, layout.content_x, y, layout.content_width, 1, bg);
-        if let Some(lines) = wrapped {
-            if let Some(line_content) = lines.get(row) {
-                draw_wrapped_line(
-                    buffer,
-                    layout.content_x,
-                    y,
-                    layout.content_width,
-                    line_content,
-                    fg,
-                    bg,
-                );
-            }
+        if let Some(lines) = wrapped
+            && let Some(line_content) = lines.get(row)
+        {
+            draw_wrapped_line(
+                buffer,
+                layout.content_x,
+                y,
+                layout.content_width,
+                line_content,
+                fg,
+                bg,
+            );
         }
     } else {
         let empty_bg = cursor_bg(

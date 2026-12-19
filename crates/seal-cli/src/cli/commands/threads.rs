@@ -1,6 +1,6 @@
 //! Implementation of `seal threads` subcommands.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::path::Path;
 
 use crate::cli::commands::helpers::{
@@ -346,18 +346,18 @@ pub fn run_threads_show(
                     }
                     Err(error) => result["history_error"] = serde_json::json!(format!("{error:#}")),
                 }
-                if matches!(format, OutputFormat::Json) {
-                    if let Some(ctx) = &code_context {
-                        result["code_context"] = serde_json::to_value(ctx)?;
-                    }
+                if matches!(format, OutputFormat::Json)
+                    && let Some(ctx) = &code_context
+                {
+                    result["code_context"] = serde_json::to_value(ctx)?;
                 }
                 let formatter = Formatter::new(format);
                 formatter.print(&result)?;
-                if !matches!(format, OutputFormat::Json) {
-                    if let Some(ctx) = code_context {
-                        println!("\nCode context:");
-                        print!("{}", format_context(&ctx));
-                    }
+                if !matches!(format, OutputFormat::Json)
+                    && let Some(ctx) = code_context
+                {
+                    println!("\nCode context:");
+                    print!("{}", format_context(&ctx));
                 }
             }
         }
@@ -484,24 +484,24 @@ fn print_conversation(
     }
 
     // Status changes
-    if thread.status == "resolved" {
-        if let Some(ref changed_by) = thread.status_changed_by {
-            println!();
-            let timestamp = thread
-                .status_changed_at
-                .as_deref()
-                .map_or_else(|| "unknown time".to_string(), format_timestamp);
-            print!(
-                "{} {} ({})",
-                c(colors::GREEN, changed_by),
-                c(colors::GREEN, "resolved this thread"),
-                c(colors::DIM, &timestamp)
-            );
-            if let Some(ref reason) = thread.resolve_reason {
-                print!(": {reason}");
-            }
-            println!();
+    if thread.status == "resolved"
+        && let Some(ref changed_by) = thread.status_changed_by
+    {
+        println!();
+        let timestamp = thread
+            .status_changed_at
+            .as_deref()
+            .map_or_else(|| "unknown time".to_string(), format_timestamp);
+        print!(
+            "{} {} ({})",
+            c(colors::GREEN, changed_by),
+            c(colors::GREEN, "resolved this thread"),
+            c(colors::DIM, &timestamp)
+        );
+        if let Some(ref reason) = thread.resolve_reason {
+            print!(": {reason}");
         }
+        println!();
     }
 
     println!();
@@ -511,32 +511,32 @@ fn print_conversation(
 fn format_timestamp(iso_timestamp: &str) -> String {
     // Parse ISO 8601 format: 2026-01-25T12:34:56.789Z or 2026-01-25T12:34:56Z
     // Return a more readable format: "Jan 25, 12:34"
-    if let Some(datetime_part) = iso_timestamp.split('T').nth(1) {
-        if let Some(time_part) = datetime_part.split('.').next() {
-            // Get just HH:MM
-            let time_short = time_part.split(':').take(2).collect::<Vec<_>>().join(":");
-            // Get the date part
-            if let Some(date_part) = iso_timestamp.split('T').next() {
-                let parts: Vec<&str> = date_part.split('-').collect();
-                if parts.len() == 3 {
-                    let month = match parts[1] {
-                        "01" => "Jan",
-                        "02" => "Feb",
-                        "03" => "Mar",
-                        "04" => "Apr",
-                        "05" => "May",
-                        "06" => "Jun",
-                        "07" => "Jul",
-                        "08" => "Aug",
-                        "09" => "Sep",
-                        "10" => "Oct",
-                        "11" => "Nov",
-                        "12" => "Dec",
-                        _ => parts[1],
-                    };
-                    let day = parts[2].trim_start_matches('0');
-                    return format!("{month} {day}, {time_short}");
-                }
+    if let Some(datetime_part) = iso_timestamp.split('T').nth(1)
+        && let Some(time_part) = datetime_part.split('.').next()
+    {
+        // Get just HH:MM
+        let time_short = time_part.split(':').take(2).collect::<Vec<_>>().join(":");
+        // Get the date part
+        if let Some(date_part) = iso_timestamp.split('T').next() {
+            let parts: Vec<&str> = date_part.split('-').collect();
+            if parts.len() == 3 {
+                let month = match parts[1] {
+                    "01" => "Jan",
+                    "02" => "Feb",
+                    "03" => "Mar",
+                    "04" => "Apr",
+                    "05" => "May",
+                    "06" => "Jun",
+                    "07" => "Jul",
+                    "08" => "Aug",
+                    "09" => "Sep",
+                    "10" => "Oct",
+                    "11" => "Nov",
+                    "12" => "Dec",
+                    _ => parts[1],
+                };
+                let day = parts[2].trim_start_matches('0');
+                return format!("{month} {day}, {time_short}");
             }
         }
     }

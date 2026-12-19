@@ -1,6 +1,6 @@
 //! Implementation of `seal sync` command.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use serde::Serialize;
 use std::path::Path;
 
@@ -65,7 +65,9 @@ pub fn run_sync(
     format: OutputFormat,
 ) -> Result<()> {
     if rebuild && accept_regression.is_some() {
-        bail!("Cannot use --rebuild and --accept-regression together.\n  Use --rebuild for full rebuild, or --accept-regression <review-id> for a single file.");
+        bail!(
+            "Cannot use --rebuild and --accept-regression together.\n  Use --rebuild for full rebuild, or --accept-regression <review-id> for a single file."
+        );
     }
 
     ensure_initialized(seal_root)?;
@@ -118,7 +120,7 @@ mod tests {
     use crate::cli::commands::init::index_path;
     use seal_core::events::{CodeSelection, Event, EventEnvelope, ReviewCreated, ThreadCreated};
     use seal_core::log::{AppendLog, ReviewLog};
-    use seal_core::projection::{sync_from_review_logs, ProjectionDb};
+    use seal_core::projection::{ProjectionDb, sync_from_review_logs};
     use tempfile::tempdir;
 
     /// Set up a v2 seal repository with one review containing events.
@@ -305,9 +307,11 @@ mod tests {
             OutputFormat::Text,
         );
         assert!(result.is_err(), "should error when both flags provided");
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Cannot use --rebuild and --accept-regression together"),);
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Cannot use --rebuild and --accept-regression together"),
+        );
     }
 }

@@ -8,9 +8,9 @@ use crate::model::{
     PendingCommentSubmission, PendingThreadStatusChange, ReviewFilter, Screen, ThreadStatusAction,
 };
 use crate::stream::{
-    active_file_index, compute_stream_layout, file_scroll_offset, StreamLayoutParams,
+    StreamLayoutParams, active_file_index, compute_stream_layout, file_scroll_offset,
 };
-use crate::{config, rehighlight_file_cache, theme, Highlighter};
+use crate::{Highlighter, config, rehighlight_file_cache, theme};
 
 fn update_list_nav(model: &mut Model, msg: &Message) {
     match msg {
@@ -275,10 +275,10 @@ fn update_command_palette(model: &mut Model, msg: Message) {
         }
         Message::HideCommandPalette => {
             // Revert theme preview if we were in theme picker mode
-            if model.command_palette_mode == PaletteMode::Themes {
-                if let Some(original) = model.pre_palette_theme.take() {
-                    update(model, Message::ApplyTheme(original));
-                }
+            if model.command_palette_mode == PaletteMode::Themes
+                && let Some(original) = model.pre_palette_theme.take()
+            {
+                update(model, Message::ApplyTheme(original));
             }
             model.command_palette_mode = PaletteMode::Commands;
             model.focus = model.previous_focus.take().unwrap_or(Focus::DiffPane);
@@ -985,12 +985,11 @@ fn build_comment_request(model: &Model) -> Option<CommentRequest> {
             let positions = model.thread_positions.borrow();
             let mut best: Option<(usize, String)> = None;
             for thread in model.threads.iter().filter(|t| t.file_path == file_path) {
-                if let Some(&pos) = positions.get(&thread.thread_id) {
-                    if pos <= model.diff_cursor
-                        && best.as_ref().is_none_or(|(best_pos, _)| pos > *best_pos)
-                    {
-                        best = Some((pos, thread.thread_id.clone()));
-                    }
+                if let Some(&pos) = positions.get(&thread.thread_id)
+                    && pos <= model.diff_cursor
+                    && best.as_ref().is_none_or(|(best_pos, _)| pos > *best_pos)
+                {
+                    best = Some((pos, thread.thread_id.clone()));
                 }
             }
             best.map(|(_, id)| id)
@@ -1085,13 +1084,13 @@ fn sync_sidebar_from_active(model: &mut Model) {
         })
     });
 
-    if target.is_none() {
-        if let Some(thread_id) = &model.expanded_thread {
-            target = items.iter().position(|item| match item {
-                crate::model::SidebarItem::Thread { thread_id: id, .. } => id == thread_id,
-                crate::model::SidebarItem::File { .. } => false,
-            });
-        }
+    if target.is_none()
+        && let Some(thread_id) = &model.expanded_thread
+    {
+        target = items.iter().position(|item| match item {
+            crate::model::SidebarItem::Thread { thread_id: id, .. } => id == thread_id,
+            crate::model::SidebarItem::File { .. } => false,
+        });
     }
 
     if target.is_none() {
@@ -1200,17 +1199,17 @@ fn center_on_thread(model: &mut Model) {
         // Scroll to the end of the file's section as a fallback.
         let layout = stream_layout(model);
         let files = model.files_with_threads();
-        if let Some(thread) = model.threads.iter().find(|t| t.thread_id == thread_id) {
-            if let Some(file_index) = files.iter().position(|f| f.path == thread.file_path) {
-                let file_end = layout
-                    .file_offsets
-                    .get(file_index + 1)
-                    .copied()
-                    .unwrap_or(layout.total_lines);
-                let view_height = visible_stream_rows(model.height);
-                let center = view_height / 2;
-                model.diff_scroll = file_end.saturating_sub(center);
-            }
+        if let Some(thread) = model.threads.iter().find(|t| t.thread_id == thread_id)
+            && let Some(file_index) = files.iter().position(|f| f.path == thread.file_path)
+        {
+            let file_end = layout
+                .file_offsets
+                .get(file_index + 1)
+                .copied()
+                .unwrap_or(layout.total_lines);
+            let view_height = visible_stream_rows(model.height);
+            let center = view_height / 2;
+            model.diff_scroll = file_end.saturating_sub(center);
         }
     }
 }
@@ -1268,14 +1267,14 @@ fn preview_selected_theme(model: &mut Model) {
         return;
     }
     let theme_names = filter_theme_names(&model.command_palette_input);
-    if let Some(&name) = theme_names.get(model.command_palette_selection) {
-        if let Some(loaded) = theme::load_built_in_theme(name) {
-            model.theme = loaded.theme;
-            let _ = loaded.syntax_theme;
-            model.highlighter = Highlighter::from_ui_theme(&model.theme);
-            rehighlight_file_cache(&mut model.file_cache, &model.highlighter);
-            model.sync_active_file_cache();
-        }
+    if let Some(&name) = theme_names.get(model.command_palette_selection)
+        && let Some(loaded) = theme::load_built_in_theme(name)
+    {
+        model.theme = loaded.theme;
+        let _ = loaded.syntax_theme;
+        model.highlighter = Highlighter::from_ui_theme(&model.theme);
+        rehighlight_file_cache(&mut model.file_cache, &model.highlighter);
+        model.sync_active_file_cache();
     }
 }
 

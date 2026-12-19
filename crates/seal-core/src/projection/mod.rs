@@ -25,7 +25,7 @@ use std::sync::{Mutex, OnceLock};
 
 use anyhow::{Context, Result};
 use chrono::{DateTime, Utc};
-use rusqlite::{params, Connection, OptionalExtension};
+use rusqlite::{Connection, OptionalExtension, params};
 use serde::Serialize;
 
 use crate::events::{
@@ -33,7 +33,7 @@ use crate::events::{
     ReviewCreated, ReviewMerged, ReviewRetargeted, ReviewerVoted, ReviewersRequested,
     ThreadCreated, ThreadReopened, ThreadResolved,
 };
-use crate::log::{list_review_ids, read_reviews_in_log_order, AppendLog, ReviewLog};
+use crate::log::{AppendLog, ReviewLog, list_review_ids, read_reviews_in_log_order};
 use crate::scm::BackendDetection;
 
 static EMITTED_WARNING_KEYS: OnceLock<Mutex<HashSet<String>>> = OnceLock::new();
@@ -218,12 +218,12 @@ impl ProjectionDb {
     /// Creates parent directories if they don't exist.
     pub fn open(path: &Path) -> Result<Self> {
         // Create parent directories if needed
-        if let Some(parent) = path.parent() {
-            if !parent.exists() {
-                std::fs::create_dir_all(parent).with_context(|| {
-                    format!("Failed to create parent directories: {}", parent.display())
-                })?;
-            }
+        if let Some(parent) = path.parent()
+            && !parent.exists()
+        {
+            std::fs::create_dir_all(parent).with_context(|| {
+                format!("Failed to create parent directories: {}", parent.display())
+            })?;
         }
 
         let conn = Connection::open(path)
@@ -520,15 +520,14 @@ pub fn sync_from_log_with_backup(
 
         // Check 2: Content hash — the prefix we already processed changed.
         let stored_hash = db.get_events_file_hash()?;
-        if let Some(ref expected) = stored_hash {
-            if let Some(ref actual) = log.prefix_hash(last_line)? {
-                if expected != actual {
-                    eprintln!(
-                        "WARNING: events.jsonl content changed (hash mismatch at line {last_line}). Rebuilding projection."
-                    );
-                    return rebuild_projection_with_orphan_detection(db, log, seal_dir);
-                }
-            }
+        if let Some(ref expected) = stored_hash
+            && let Some(ref actual) = log.prefix_hash(last_line)?
+            && expected != actual
+        {
+            eprintln!(
+                "WARNING: events.jsonl content changed (hash mismatch at line {last_line}). Rebuilding projection."
+            );
+            return rebuild_projection_with_orphan_detection(db, log, seal_dir);
         }
     }
 
@@ -537,15 +536,16 @@ pub fn sync_from_log_with_backup(
     if events.is_empty() {
         // Even if no new events, store hash if we don't have one yet
         // (backfill for databases created before hash tracking).
-        if last_line > 0 && db.get_events_file_hash()?.is_none() {
-            if let Some(hash) = log.prefix_hash(last_line)? {
-                db.conn
-                    .execute(
-                        "UPDATE sync_state SET events_file_hash = ? WHERE id = 1",
-                        params![hash],
-                    )
-                    .context("Failed to backfill events_file_hash")?;
-            }
+        if last_line > 0
+            && db.get_events_file_hash()?.is_none()
+            && let Some(hash) = log.prefix_hash(last_line)?
+        {
+            db.conn
+                .execute(
+                    "UPDATE sync_state SET events_file_hash = ? WHERE id = 1",
+                    params![hash],
+                )
+                .context("Failed to backfill events_file_hash")?;
         }
         return Ok(0);
     }
@@ -847,25 +847,25 @@ fn filter_orphaned_events_for_repo(
     let mut orphaned_reviews: HashSet<String> = HashSet::new();
     for env in &events {
         // Check events that carry review_id directly
-        if let Some(rid) = event_review_id(&env.event) {
-            if !known_reviews.contains(rid) {
-                orphaned_reviews.insert(rid.to_string());
-            }
+        if let Some(rid) = event_review_id(&env.event)
+            && !known_reviews.contains(rid)
+        {
+            orphaned_reviews.insert(rid.to_string());
         }
         // Check thread-only events via thread→review map
-        if event_review_id(&env.event).is_none() {
-            if let Some(tid) = event_thread_id(&env.event) {
-                if let Some(rid) = thread_to_review.get(tid) {
-                    if !known_reviews.contains(rid.as_str()) {
-                        orphaned_reviews.insert(rid.clone());
-                    }
-                }
-                // If thread_id not in map at all, that thread's ThreadCreated
-                // is also missing — it will be caught as an FK error on threads
-                // table, so also treat it as orphaned.
-                if !thread_to_review.contains_key(tid) {
-                    orphaned_reviews.insert(format!("unknown-thread:{tid}"));
-                }
+        if event_review_id(&env.event).is_none()
+            && let Some(tid) = event_thread_id(&env.event)
+        {
+            if let Some(rid) = thread_to_review.get(tid)
+                && !known_reviews.contains(rid.as_str())
+            {
+                orphaned_reviews.insert(rid.clone());
+            }
+            // If thread_id not in map at all, that thread's ThreadCreated
+            // is also missing — it will be caught as an FK error on threads
+            // table, so also treat it as orphaned.
+            if !thread_to_review.contains_key(tid) {
+                orphaned_reviews.insert(format!("unknown-thread:{tid}"));
             }
         }
     }
@@ -891,23 +891,23 @@ fn filter_orphaned_events_for_repo(
         .into_iter()
         .filter(|env| {
             // Check direct review_id
-            if let Some(rid) = event_review_id(&env.event) {
-                if orphaned_reviews.contains(rid) {
-                    skipped += 1;
-                    return false;
-                }
+            if let Some(rid) = event_review_id(&env.event)
+                && orphaned_reviews.contains(rid)
+            {
+                skipped += 1;
+                return false;
             }
             // Check thread-only events
-            if event_review_id(&env.event).is_none() {
-                if let Some(tid) = event_thread_id(&env.event) {
-                    let is_orphan = match thread_to_review.get(tid) {
-                        Some(rid) => orphaned_reviews.contains(rid.as_str()),
-                        None => orphaned_reviews.contains(&format!("unknown-thread:{tid}")),
-                    };
-                    if is_orphan {
-                        skipped += 1;
-                        return false;
-                    }
+            if event_review_id(&env.event).is_none()
+                && let Some(tid) = event_thread_id(&env.event)
+            {
+                let is_orphan = match thread_to_review.get(tid) {
+                    Some(rid) => orphaned_reviews.contains(rid.as_str()),
+                    None => orphaned_reviews.contains(&format!("unknown-thread:{tid}")),
+                };
+                if is_orphan {
+                    skipped += 1;
+                    return false;
                 }
             }
             true
@@ -1503,41 +1503,41 @@ fn filter_orphaned_events_with_projection(
     }
 
     // Also check the projection for known reviews and threads
-    if let Ok(mut stmt) = db.conn.prepare("SELECT review_id FROM reviews") {
-        if let Ok(rows) = stmt.query_map([], |row| row.get::<_, String>(0)) {
-            for row in rows.flatten() {
-                known_reviews.insert(row);
-            }
+    if let Ok(mut stmt) = db.conn.prepare("SELECT review_id FROM reviews")
+        && let Ok(rows) = stmt.query_map([], |row| row.get::<_, String>(0))
+    {
+        for row in rows.flatten() {
+            known_reviews.insert(row);
         }
     }
-    if let Ok(mut stmt) = db.conn.prepare("SELECT thread_id, review_id FROM threads") {
-        if let Ok(rows) = stmt.query_map([], |row| {
+    if let Ok(mut stmt) = db.conn.prepare("SELECT thread_id, review_id FROM threads")
+        && let Ok(rows) = stmt.query_map([], |row| {
             Ok((row.get::<_, String>(0)?, row.get::<_, String>(1)?))
-        }) {
-            for row in rows.flatten() {
-                thread_to_review.insert(row.0, row.1);
-            }
+        })
+    {
+        for row in rows.flatten() {
+            thread_to_review.insert(row.0, row.1);
         }
     }
 
     // Now filter using the combined knowledge
     let mut orphaned_reviews: HashSet<String> = HashSet::new();
     for env in &events {
-        if let Some(rid) = event_review_id(&env.event) {
-            if !known_reviews.contains(rid) {
-                orphaned_reviews.insert(rid.to_string());
-            }
+        if let Some(rid) = event_review_id(&env.event)
+            && !known_reviews.contains(rid)
+        {
+            orphaned_reviews.insert(rid.to_string());
         }
-        if event_review_id(&env.event).is_none() {
-            if let Some(tid) = event_thread_id(&env.event) {
-                if let Some(rid) = thread_to_review.get(tid) {
-                    if !known_reviews.contains(rid.as_str()) {
-                        orphaned_reviews.insert(rid.clone());
-                    }
-                }
-                if !thread_to_review.contains_key(tid) {
-                    orphaned_reviews.insert(format!("unknown-thread:{tid}"));
-                }
+        if event_review_id(&env.event).is_none()
+            && let Some(tid) = event_thread_id(&env.event)
+        {
+            if let Some(rid) = thread_to_review.get(tid)
+                && !known_reviews.contains(rid.as_str())
+            {
+                orphaned_reviews.insert(rid.clone());
+            }
+            if !thread_to_review.contains_key(tid) {
+                orphaned_reviews.insert(format!("unknown-thread:{tid}"));
             }
         }
     }
@@ -1550,22 +1550,22 @@ fn filter_orphaned_events_with_projection(
     let filtered: Vec<EventEnvelope> = events
         .into_iter()
         .filter(|env| {
-            if let Some(rid) = event_review_id(&env.event) {
-                if orphaned_reviews.contains(rid) {
+            if let Some(rid) = event_review_id(&env.event)
+                && orphaned_reviews.contains(rid)
+            {
+                skipped += 1;
+                return false;
+            }
+            if event_review_id(&env.event).is_none()
+                && let Some(tid) = event_thread_id(&env.event)
+            {
+                let is_orphan = match thread_to_review.get(tid) {
+                    Some(rid) => orphaned_reviews.contains(rid.as_str()),
+                    None => orphaned_reviews.contains(&format!("unknown-thread:{tid}")),
+                };
+                if is_orphan {
                     skipped += 1;
                     return false;
-                }
-            }
-            if event_review_id(&env.event).is_none() {
-                if let Some(tid) = event_thread_id(&env.event) {
-                    let is_orphan = match thread_to_review.get(tid) {
-                        Some(rid) => orphaned_reviews.contains(rid.as_str()),
-                        None => orphaned_reviews.contains(&format!("unknown-thread:{tid}")),
-                    };
-                    if is_orphan {
-                        skipped += 1;
-                        return false;
-                    }
                 }
             }
             true
@@ -2175,7 +2175,7 @@ GROUP BY t.thread_id;
 mod tests {
     use super::*;
     use crate::events::{CodeSelection, Event};
-    use crate::log::{open_or_create, AppendLog};
+    use crate::log::{AppendLog, open_or_create};
     use std::process::Command;
     use tempfile::tempdir;
 
@@ -2944,7 +2944,7 @@ mod tests {
             let db = ProjectionDb::open(&db_path).unwrap();
             db.init_schema().unwrap();
             sync_from_log(&db, &log).unwrap(); // syncs block vote
-                                               // At this point, DB shows block
+            // At this point, DB shows block
             assert_eq!(
                 query_vote(&db, "cr-001", "reviewer-a"),
                 Some("block".to_string())
@@ -2957,7 +2957,7 @@ mod tests {
             let db = ProjectionDb::open(&db_path).unwrap();
             db.init_schema().unwrap();
             sync_from_log(&db, &log).unwrap(); // syncs lgtm vote
-                                               // Should show lgtm
+            // Should show lgtm
             assert_eq!(
                 query_vote(&db, "cr-001", "reviewer-a"),
                 Some("lgtm".to_string())

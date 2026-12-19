@@ -9,7 +9,7 @@ mod review_list;
 
 pub use diff::map_threads_to_diff;
 
-use crate::render_backend::{buffer_clear, OptimizedBuffer};
+use crate::render_backend::{OptimizedBuffer, buffer_clear};
 
 use crate::model::{Model, Screen};
 

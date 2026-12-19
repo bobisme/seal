@@ -182,21 +182,20 @@ fn map_review_detail_mouse(model: &mut Model, mouse: MouseEvent) -> Message {
             MouseEventKind::ScrollDown => 1,
             _ => return Message::Noop,
         };
-        if let Some((x, y, width, height)) = sidebar_rect {
-            if mouse.x >= x
-                && mouse.x < x.saturating_add(width)
-                && mouse.y >= y
-                && mouse.y < y.saturating_add(height)
-            {
-                if !should_handle_scroll(&mut model.last_sidebar_scroll, direction) {
-                    return Message::Noop;
-                }
-                return match mouse.kind {
-                    MouseEventKind::ScrollUp => Message::PrevFile,
-                    MouseEventKind::ScrollDown => Message::NextFile,
-                    _ => Message::Noop,
-                };
+        if let Some((x, y, width, height)) = sidebar_rect
+            && mouse.x >= x
+            && mouse.x < x.saturating_add(width)
+            && mouse.y >= y
+            && mouse.y < y.saturating_add(height)
+        {
+            if !should_handle_scroll(&mut model.last_sidebar_scroll, direction) {
+                return Message::Noop;
             }
+            return match mouse.kind {
+                MouseEventKind::ScrollUp => Message::PrevFile,
+                MouseEventKind::ScrollDown => Message::NextFile,
+                _ => Message::Noop,
+            };
         }
 
         return match mouse.kind {
@@ -248,10 +247,11 @@ fn map_review_detail_mouse(model: &mut Model, mouse: MouseEvent) -> Message {
 fn should_handle_scroll(last: &mut Option<(Instant, i8)>, direction: i8) -> bool {
     const DEBOUNCE: Duration = Duration::from_millis(5);
     let now = Instant::now();
-    if let Some((prev_at, prev_dir)) = last {
-        if *prev_dir == direction && now.duration_since(*prev_at) < DEBOUNCE {
-            return false;
-        }
+    if let Some((prev_at, prev_dir)) = last
+        && *prev_dir == direction
+        && now.duration_since(*prev_at) < DEBOUNCE
+    {
+        return false;
     }
     *last = Some((now, direction));
     true

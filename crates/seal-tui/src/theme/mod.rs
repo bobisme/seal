@@ -7,7 +7,7 @@
 use std::path::Path;
 
 use crate::render_backend::{
-    color_blend_over, color_from_hex, color_lerp, color_luminance, color_with_alpha, Rgba, Style,
+    Rgba, Style, color_blend_over, color_from_hex, color_lerp, color_luminance, color_with_alpha,
 };
 use serde::{Deserialize, Serialize};
 

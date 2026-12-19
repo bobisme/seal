@@ -14,7 +14,7 @@ use std::fs::{self, File, OpenOptions};
 use std::io::{BufRead, BufReader, Read, Seek, SeekFrom, Write};
 use std::path::{Path, PathBuf};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use fs2::FileExt;
 
 use crate::events::EventEnvelope;
@@ -137,7 +137,7 @@ impl AppendLog for FileLog {
             }
             Err(e) => {
                 return Err(e)
-                    .with_context(|| format!("Failed to open log file: {}", self.path.display()))
+                    .with_context(|| format!("Failed to open log file: {}", self.path.display()));
             }
         };
 
@@ -180,7 +180,7 @@ impl AppendLog for FileLog {
             }
             Err(e) => {
                 return Err(e)
-                    .with_context(|| format!("Failed to open log file: {}", self.path.display()))
+                    .with_context(|| format!("Failed to open log file: {}", self.path.display()));
             }
         };
 
@@ -206,7 +206,7 @@ impl AppendLog for FileLog {
             }
             Err(e) => {
                 return Err(e)
-                    .with_context(|| format!("Failed to open log file: {}", self.path.display()))
+                    .with_context(|| format!("Failed to open log file: {}", self.path.display()));
             }
         };
 
@@ -231,7 +231,7 @@ impl AppendLog for FileLog {
             }
             Err(e) => {
                 return Err(e)
-                    .with_context(|| format!("Failed to open log file: {}", self.path.display()))
+                    .with_context(|| format!("Failed to open log file: {}", self.path.display()));
             }
         };
 
@@ -260,12 +260,12 @@ impl AppendLog for FileLog {
 /// Creates an empty file if it doesn't exist.
 pub fn open_or_create(path: &Path) -> Result<FileLog> {
     // Create parent directories if needed
-    if let Some(parent) = path.parent() {
-        if !parent.exists() {
-            std::fs::create_dir_all(parent).with_context(|| {
-                format!("Failed to create parent directories: {}", parent.display())
-            })?;
-        }
+    if let Some(parent) = path.parent()
+        && !parent.exists()
+    {
+        std::fs::create_dir_all(parent).with_context(|| {
+            format!("Failed to create parent directories: {}", parent.display())
+        })?;
     }
 
     // Create empty file if it doesn't exist
@@ -567,10 +567,12 @@ fn read_review_history(
             );
         }
     }
-    if let Some((count, expected)) = prefix {
-        if line_count < *count || (*count > 0 && *expected != format!("{hash:016x}")) {
-            bail!("Review history was truncated or replaced since the last sync; inspect `seal sync` and recover the review log");
-        }
+    if let Some((count, expected)) = prefix
+        && (line_count < *count || (*count > 0 && *expected != format!("{hash:016x}")))
+    {
+        bail!(
+            "Review history was truncated or replaced since the last sync; inspect `seal sync` and recover the review log"
+        );
     }
     Ok(events)
 }
@@ -757,12 +759,11 @@ pub fn list_review_ids(seal_root: &Path) -> Result<Vec<String>> {
 
         if path.is_dir() {
             // Check if it has an events.jsonl file
-            if path.join("events.jsonl").exists() {
-                if let Some(name) = path.file_name() {
-                    if let Some(name_str) = name.to_str() {
-                        review_ids.push(name_str.to_string());
-                    }
-                }
+            if path.join("events.jsonl").exists()
+                && let Some(name) = path.file_name()
+                && let Some(name_str) = name.to_str()
+            {
+                review_ids.push(name_str.to_string());
             }
         }
     }
@@ -1011,17 +1012,21 @@ mod tests {
         log.append(&make_test_event("cr-001")).unwrap();
 
         // Check directory structure
-        assert!(seal_root
-            .join(".seal")
-            .join("reviews")
-            .join("cr-001")
-            .exists());
-        assert!(seal_root
-            .join(".seal")
-            .join("reviews")
-            .join("cr-001")
-            .join("events.jsonl")
-            .exists());
+        assert!(
+            seal_root
+                .join(".seal")
+                .join("reviews")
+                .join("cr-001")
+                .exists()
+        );
+        assert!(
+            seal_root
+                .join(".seal")
+                .join("reviews")
+                .join("cr-001")
+                .join("events.jsonl")
+                .exists()
+        );
     }
 
     #[test]

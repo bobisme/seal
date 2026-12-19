@@ -2,14 +2,14 @@
 //!
 //! Provides centralized, version-aware database operations for all commands.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use std::path::Path;
 
-use crate::cli::commands::init::{index_path, is_initialized, SEAL_DIR};
+use crate::cli::commands::init::{SEAL_DIR, index_path, is_initialized};
 use seal_core::core::{CoreContext, SealServices};
-use seal_core::projection::{sync_from_review_logs, ProjectionDb, ReviewDetail, ThreadDetail};
+use seal_core::projection::{ProjectionDb, ReviewDetail, ThreadDetail, sync_from_review_logs};
 use seal_core::scm::ScmRepo;
-use seal_core::version::{detect_version, require_v2, DataVersion};
+use seal_core::version::{DataVersion, detect_version, require_v2};
 
 /// Auto-migrate from legacy `.crit/` directory to `.seal/`.
 ///

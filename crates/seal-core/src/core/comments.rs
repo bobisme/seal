@@ -1,10 +1,10 @@
 //! Comment service — add comment, add comment with auto-thread-create.
 
 use crate::events::{
-    get_agent_identity, make_comment_id, new_thread_id, CodeSelection, CommentAdded, Event,
-    EventEnvelope, Finding, ThreadCreated,
+    CodeSelection, CommentAdded, Event, EventEnvelope, Finding, ThreadCreated, get_agent_identity,
+    make_comment_id, new_thread_id,
 };
-use crate::log::{open_or_create_review, AppendLog, ReviewLog};
+use crate::log::{AppendLog, ReviewLog, open_or_create_review};
 use crate::projection::review_history::ReviewHistory;
 use crate::projection::{Comment, ProjectionDb};
 use crate::scm::ScmRepo;
@@ -56,14 +56,14 @@ impl<'a> CommentService<'a> {
             .db
             .get_review(&thread.review_id)
             .map_err(CoreError::Internal)?
+            && review.status != "open"
+            && review.status != "approved"
         {
-            if review.status != "open" && review.status != "approved" {
-                return Err(CoreError::InvalidReviewStatus {
-                    review_id: thread.review_id.clone(),
-                    actual: review.status,
-                    expected: "open or approved".to_string(),
-                });
-            }
+            return Err(CoreError::InvalidReviewStatus {
+                review_id: thread.review_id.clone(),
+                actual: review.status,
+                expected: "open or approved".to_string(),
+            });
         }
 
         let comment_number = self
@@ -279,7 +279,7 @@ impl<'a> CommentService<'a> {
 mod tests {
     use super::*;
     use crate::events::ReviewCreated;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     fn init_context() -> (TempDir, CoreContext) {
         let dir = tempdir().expect("tempdir");

@@ -1,6 +1,6 @@
 //! Implementation of `seal comments` subcommands.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use std::path::Path;
 
 use crate::cli::commands::helpers::{
@@ -13,7 +13,6 @@ use seal_core::events::Finding;
 use seal_core::scm::ScmRepo;
 
 /// Add a comment to a thread.
-#[tracing::instrument(skip(repo_root, message, format))]
 pub fn run_comments_add(
     repo_root: &Path,
     thread_id: &str,
@@ -57,7 +56,6 @@ pub fn run_comments_add(
 /// # Arguments
 /// * `seal_root` - Path to main repo (where .seal/ lives)
 /// * `workspace_root` - Path to current workspace (for jj @ resolution)
-#[tracing::instrument(skip(seal_root, scm, message, format))]
 pub fn run_comment(
     seal_root: &Path,
     scm: &dyn ScmRepo,

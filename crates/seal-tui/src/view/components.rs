@@ -3,8 +3,8 @@
 use std::borrow::Cow;
 
 use crate::render_backend::{
-    buffer_dim_cell_rgb, buffer_draw_box, buffer_draw_text, buffer_fill_rect, BoxStyle,
-    OptimizedBuffer, Rgba, Style,
+    BoxStyle, OptimizedBuffer, Rgba, Style, buffer_dim_cell_rgb, buffer_draw_box, buffer_draw_text,
+    buffer_fill_rect,
 };
 
 use crate::theme::Theme;

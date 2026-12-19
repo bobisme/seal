@@ -28,7 +28,7 @@ use tempfile::tempdir;
 use crate::events::{
     CodeSelection, Event, EventEnvelope, ReviewCreated, ReviewerVoted, ThreadCreated, VoteType,
 };
-use crate::log::{open_or_create, open_or_create_review, AppendLog};
+use crate::log::{AppendLog, open_or_create, open_or_create_review};
 
 /// Append a single already-terminated-by-us raw line (no embedded `\n`) to a
 /// file, adding the trailing newline ourselves. Bypasses `AppendLog::append`

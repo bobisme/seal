@@ -693,7 +693,7 @@ impl ReviewRow {
 //   of the latest effective ReviewApproved.
 #[cfg(kani)]
 mod proofs {
-    use super::{lifecycle_step, Lifecycle, LifecycleEvent, ReviewStatus, StepOutcome};
+    use super::{Lifecycle, LifecycleEvent, ReviewStatus, StepOutcome, lifecycle_step};
 
     fn any_event() -> LifecycleEvent<u8> {
         match kani::any::<u8>() % 4 {
@@ -770,8 +770,8 @@ mod tests {
         ReviewRetargeted, ReviewerVoted, ReviewersRequested, ThreadCreated, ThreadReopened,
         ThreadResolved, VoteType,
     };
-    use crate::log::{open_or_create_review, AppendLog};
-    use crate::projection::{apply_event, rebuild_review_from_log, ProjectionDb};
+    use crate::log::{AppendLog, open_or_create_review};
+    use crate::projection::{ProjectionDb, apply_event, rebuild_review_from_log};
     use chrono::{DateTime, TimeZone, Utc};
     use proptest::prelude::*;
 

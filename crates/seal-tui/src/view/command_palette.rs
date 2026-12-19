@@ -11,13 +11,13 @@
 //! - Commands: shows categorized command list
 //! - Themes: shows flat theme name list with current theme highlighted
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Style};
+use crate::render_backend::{OptimizedBuffer, Style, buffer_draw_text, buffer_fill_rect};
 
 use crate::{
     command::CommandSpec,
     model::{Focus, Model, PaletteMode},
     theme,
-    view::components::{dim_rect, draw_text_truncated, Rect},
+    view::components::{Rect, dim_rect, draw_text_truncated},
 };
 
 /// Left padding inside the modal (space before highlight area).

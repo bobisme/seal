@@ -3,7 +3,7 @@
 //! Imports static analysis findings from SARIF (Static Analysis Results
 //! Interchange Format) files into an existing review as threads + comments.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use serde::Deserialize;
 use std::collections::HashMap;
 use std::fs;
@@ -213,7 +213,6 @@ fn body_contains_fingerprint(body: &str, fingerprint: &str) -> bool {
 /// Import a SARIF file into an existing review, creating a thread + comment
 /// per finding and skipping findings that were already imported (via SARIF
 /// fingerprint).
-#[tracing::instrument(skip(seal_root, scm, format))]
 pub fn run_sarif_import(
     seal_root: &Path,
     scm: &dyn ScmRepo,
@@ -376,7 +375,7 @@ fn collect_review_comment_bodies(
 mod tests {
     use super::*;
     use seal_core::events::{Event, EventEnvelope, ReviewCreated};
-    use seal_core::log::{open_or_create_review, AppendLog};
+    use seal_core::log::{AppendLog, open_or_create_review};
     use seal_core::scm::{ScmKind, ScmRepo};
     use std::path::{Path, PathBuf};
     use tempfile::tempdir;

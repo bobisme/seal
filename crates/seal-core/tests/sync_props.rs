@@ -34,8 +34,8 @@ use seal_core::events::{
     CodeSelection, CommentAdded, Event, EventEnvelope, ReviewCreated, ReviewerVoted, ThreadCreated,
     VoteType,
 };
-use seal_core::log::{open_or_create_review, AppendLog, ReviewLog};
-use seal_core::projection::{sync_from_review_logs, AnomalyKind, ProjectionDb};
+use seal_core::log::{AppendLog, ReviewLog, open_or_create_review};
+use seal_core::projection::{AnomalyKind, ProjectionDb, sync_from_review_logs};
 
 // ============================================================================
 // Shared helpers

@@ -48,11 +48,11 @@ use anyhow::{Context, Result};
 use crate::config::{load_ui_config, save_ui_config};
 use crate::input::map_event_to_message;
 use crate::model::{CommentRequest, DiffViewMode, EditorRequest, ThreadStatusAction};
-use crate::render_backend::{enable_raw_mode, Event, RawModeGuard, Renderer, RendererOptions};
-use crate::render_backend::{event_from_ftui, rgba_to_packed, OptimizedBuffer};
 use crate::render_backend::{
     Cell as OtCell, CellContent as OtCellContent, TextAttributes as OtTextAttributes,
 };
+use crate::render_backend::{Event, RawModeGuard, Renderer, RendererOptions, enable_raw_mode};
+use crate::render_backend::{OptimizedBuffer, event_from_ftui, rgba_to_packed};
 use crate::stream::SIDE_BY_SIDE_MIN_WIDTH;
 use crate::theme::{load_built_in_theme, load_theme_from_path};
 
@@ -110,11 +110,11 @@ pub fn run(repo_root: &Path, services: SealServices) -> Result<()> {
         (default_theme.theme, default_theme.syntax_theme)
     };
 
-    if theme_override.is_some() {
-        if let Some(name) = selected_builtin {
-            config.theme = Some(name);
-            save_ui_config(&config)?;
-        }
+    if theme_override.is_some()
+        && let Some(name) = selected_builtin
+    {
+        config.theme = Some(name);
+        save_ui_config(&config)?;
     }
 
     // Initial terminal size
@@ -169,15 +169,14 @@ pub fn run(repo_root: &Path, services: SealServices) -> Result<()> {
         .as_ref()
         .expect("ftui session initialized")
         .size()
+        && (term_width != model.width || term_height != model.height)
     {
-        if term_width != model.width || term_height != model.height {
-            model.resize(term_width, term_height);
-            renderer
-                .resize(term_width.into(), term_height.into())
-                .context("Failed to apply initial ftui terminal size")?;
-            ftui_prev = FtuiBuffer::new(term_width, term_height);
-            ftui_next = FtuiBuffer::new(term_width, term_height);
-        }
+        model.resize(term_width, term_height);
+        renderer
+            .resize(term_width.into(), term_height.into())
+            .context("Failed to apply initial ftui terminal size")?;
+        ftui_prev = FtuiBuffer::new(term_width, term_height);
+        ftui_next = FtuiBuffer::new(term_width, term_height);
     }
 
     let repo_path = Some(repo_root.to_path_buf());
@@ -217,31 +216,31 @@ pub fn run(repo_root: &Path, services: SealServices) -> Result<()> {
                 .expect("ftui session available")
                 .read_event()
                 .context("Failed reading ftui terminal event")?;
-            if let Some(ft_event) = ft_event {
-                if let Some(event) = event_from_ftui(ft_event) {
-                    let resized_to = if let Event::Resize(resize) = &event {
-                        Some((resize.width, resize.height))
-                    } else {
-                        None
-                    };
-                    process_event(
-                        &event,
-                        &mut model,
-                        &mut EventContext {
-                            renderer: &mut renderer,
-                            raw_guard: &mut raw_guard,
-                            wrap_guard: &mut wrap_guard,
-                            cursor_guard: &mut cursor_guard,
-                            client: Some(client.as_ref()),
-                            repo_path: repo_path.as_deref(),
-                            options,
-                            terminal_session: &mut terminal_session,
-                        },
-                    )?;
-                    if let Some((width, height)) = resized_to {
-                        ftui_prev = FtuiBuffer::new(width, height);
-                        ftui_next = FtuiBuffer::new(width, height);
-                    }
+            if let Some(ft_event) = ft_event
+                && let Some(event) = event_from_ftui(ft_event)
+            {
+                let resized_to = if let Event::Resize(resize) = &event {
+                    Some((resize.width, resize.height))
+                } else {
+                    None
+                };
+                process_event(
+                    &event,
+                    &mut model,
+                    &mut EventContext {
+                        renderer: &mut renderer,
+                        raw_guard: &mut raw_guard,
+                        wrap_guard: &mut wrap_guard,
+                        cursor_guard: &mut cursor_guard,
+                        client: Some(client.as_ref()),
+                        repo_path: repo_path.as_deref(),
+                        options,
+                        terminal_session: &mut terminal_session,
+                    },
+                )?;
+                if let Some((width, height)) = resized_to {
+                    ftui_prev = FtuiBuffer::new(width, height);
+                    ftui_next = FtuiBuffer::new(width, height);
                 }
             }
         }
@@ -651,11 +650,7 @@ fn run_comment_editor(
                 .trim()
                 .to_string();
 
-            if body.is_empty() {
-                None
-            } else {
-                Some(body)
-            }
+            if body.is_empty() { None } else { Some(body) }
         } else {
             None
         }

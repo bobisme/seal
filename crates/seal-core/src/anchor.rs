@@ -16,7 +16,7 @@ use std::collections::HashMap;
 
 use serde::Serialize;
 
-use crate::jj::drift::{drift_range_through_hunks, parse_hunks, Hunk, RangeDrift};
+use crate::jj::drift::{Hunk, RangeDrift, drift_range_through_hunks, parse_hunks};
 use crate::scm::ScmRepo;
 
 /// How a thread anchor relates to the target code.
@@ -170,7 +170,7 @@ impl<'a> AnchorLocator<'a> {
                     start,
                     end,
                     format!("cannot diff anchor commit {anchor_commit}: {reason}"),
-                )
+                );
             }
         };
 
@@ -215,7 +215,7 @@ mod tests {
     use crate::scm::git::GitRepo;
     use std::path::Path;
     use std::process::Command;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     fn git(repo: &Path, args: &[&str]) -> String {
         let output = Command::new("git")
@@ -542,10 +542,12 @@ mod tests {
         assert!(orphaned.is_outdated());
         assert_eq!(orphaned.current_start, None);
         assert_eq!(orphaned.drift_label(), "unknown");
-        assert!(orphaned
-            .reason
-            .as_deref()
-            .is_some_and(|reason| reason.contains(&orphaned_commit)));
+        assert!(
+            orphaned
+                .reason
+                .as_deref()
+                .is_some_and(|reason| reason.contains(&orphaned_commit))
+        );
 
         let fresh = fx.locate(&fresh);
         assert_eq!(fresh.status, AnchorStatus::Unchanged);

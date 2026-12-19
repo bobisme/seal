@@ -33,7 +33,6 @@ seal-cli ──► seal-core
 - **Event log format**: `.seal/reviews/{id}/events.jsonl` is the same v2 format
 - **Projection database**: SQLite schema unchanged
 - **Configuration**: `.sealignore`, `.seal/version`, agent identity — all the same
-- **Feature flags**: `otel` feature still available on `seal-cli`
 
 ## For Users
 

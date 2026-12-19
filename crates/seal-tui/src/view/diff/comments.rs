@@ -2,21 +2,21 @@
 
 use std::fmt::Write as _;
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, color_lerp, Style};
+use crate::render_backend::{Style, buffer_draw_text, buffer_fill_rect, color_lerp};
 
 use crate::db::{OutdatedPreview, ThreadSummary};
 use crate::layout::{BLOCK_PADDING, SBS_LINE_NUM_WIDTH};
 use crate::markdown::{
-    draw_markdown_content, markdown_line_bg, render_markdown, render_markdown_with_highlighter,
-    MarkdownContent, MarkdownStyle,
+    MarkdownContent, MarkdownStyle, draw_markdown_content, markdown_line_bg, render_markdown,
+    render_markdown_with_highlighter,
 };
 use crate::syntax::{HighlightSpan, Highlighter};
 use crate::view::components::Rect;
 
 use super::context::{render_context_item_block, render_context_line_wrapped_row};
 use super::helpers::{
-    comment_block_area, comment_content_area, draw_diff_base_line, draw_plain_line_with_right,
-    orphaned_context_width, orphaned_context_x, PlainLineContent,
+    PlainLineContent, comment_block_area, comment_content_area, draw_diff_base_line,
+    draw_plain_line_with_right, orphaned_context_width, orphaned_context_x,
 };
 use super::text_util::wrap_content;
 use super::{DisplayItem, LineRenderCtx, StreamCursor};

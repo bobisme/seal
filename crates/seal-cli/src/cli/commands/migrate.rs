@@ -6,12 +6,12 @@ use std::collections::HashMap;
 use std::fs;
 use std::path::Path;
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 
 use crate::output::OutputFormat;
 use seal_core::events::{Event, EventEnvelope};
-use seal_core::log::{open_or_create_review, AppendLog, FileLog};
-use seal_core::version::{detect_version, write_version_file, DataVersion, CURRENT_VERSION};
+use seal_core::log::{AppendLog, FileLog, open_or_create_review};
+use seal_core::version::{CURRENT_VERSION, DataVersion, detect_version, write_version_file};
 
 /// Check if a string looks like a legacy review ID.
 /// More permissive than `is_review_id` - just checks prefix and basic format.

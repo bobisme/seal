@@ -8,7 +8,7 @@ use anyhow::Result;
 use seal_core::anchor::{AnchorLocation, AnchorLocator, AnchorStatus};
 use seal_core::core::{CoreContext, SealServices};
 use seal_core::events::CodeSelection;
-use seal_core::scm::{git_diff_section_path, resolve_backend, ScmPreference, ScmRepo};
+use seal_core::scm::{ScmPreference, ScmRepo, git_diff_section_path, resolve_backend};
 use seal_core::sealignore::SealIgnore;
 
 use crate::db::{
@@ -462,10 +462,10 @@ impl CoreClient {
         // Pre-fetch file contents for thread files
         let mut file_cache: HashMap<String, String> = HashMap::new();
         for thread in threads {
-            if !file_cache.contains_key(&thread.file_path) {
-                if let Ok(contents) = scm.show_file(&target_commit, &thread.file_path) {
-                    file_cache.insert(thread.file_path.clone(), contents);
-                }
+            if !file_cache.contains_key(&thread.file_path)
+                && let Ok(contents) = scm.show_file(&target_commit, &thread.file_path)
+            {
+                file_cache.insert(thread.file_path.clone(), contents);
             }
         }
 
@@ -529,10 +529,10 @@ fn split_diff_by_file(full_diff: &str) -> HashMap<&str, &str> {
         if line.starts_with("diff --git") {
             if let Some(start) = current_start {
                 let section = &full_diff[start..byte_offset];
-                if !section.trim().is_empty() {
-                    if let Some(file) = git_diff_section_path(section) {
-                        result.insert(file, section);
-                    }
+                if !section.trim().is_empty()
+                    && let Some(file) = git_diff_section_path(section)
+                {
+                    result.insert(file, section);
                 }
             }
             current_start = Some(byte_offset);
@@ -541,10 +541,10 @@ fn split_diff_by_file(full_diff: &str) -> HashMap<&str, &str> {
 
     if let Some(start) = current_start {
         let section = &full_diff[start..];
-        if !section.trim().is_empty() {
-            if let Some(file) = git_diff_section_path(section) {
-                result.insert(file, section);
-            }
+        if !section.trim().is_empty()
+            && let Some(file) = git_diff_section_path(section)
+        {
+            result.insert(file, section);
         }
     }
 
@@ -572,10 +572,9 @@ fn parse_hunk_ranges(diff: &str) -> Vec<(u32, u32)> {
 
             if let Some((start_str, count_str)) = range_str.split_once(',') {
                 if let (Ok(start), Ok(count)) = (start_str.parse::<u32>(), count_str.parse::<u32>())
+                    && count > 0
                 {
-                    if count > 0 {
-                        ranges.push((start, start + count - 1));
-                    }
+                    ranges.push((start, start + count - 1));
                 }
             } else if let Ok(start) = range_str.parse::<u32>() {
                 ranges.push((start, start));
@@ -788,7 +787,7 @@ mod real_git_tests {
     use seal_core::scm::git::GitRepo;
     use std::path::Path;
     use std::process::Command;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     fn git(repo: &Path, args: &[&str]) -> String {
         let output = Command::new("git")

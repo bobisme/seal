@@ -122,7 +122,7 @@ cat >Cargo.toml <<'TOML'
 [package]
 name = "demo-app"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
 TOML
 
 cat >README.md <<'MD'

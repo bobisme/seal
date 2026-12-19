@@ -137,15 +137,15 @@ seal also works in jj repositories. It detects the backend on its own, or you ca
 /// Priority: `SEAL_AGENT` > `BOTBUS_AGENT` > <dirname>-dev
 fn suggest_agent_name() -> String {
     // Check env vars first - don't override an existing identity
-    if let Ok(name) = env::var("SEAL_AGENT") {
-        if !name.is_empty() {
-            return name;
-        }
+    if let Ok(name) = env::var("SEAL_AGENT")
+        && !name.is_empty()
+    {
+        return name;
     }
-    if let Ok(name) = env::var("BOTBUS_AGENT") {
-        if !name.is_empty() {
-            return name;
-        }
+    if let Ok(name) = env::var("BOTBUS_AGENT")
+        && !name.is_empty()
+    {
+        return name;
     }
 
     // Fall back to project-based name

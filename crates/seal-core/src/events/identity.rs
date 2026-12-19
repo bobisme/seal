@@ -3,7 +3,7 @@
 //! Determines the author field for events based on environment variables
 //! or explicit override.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 use std::env;
 use std::io::IsTerminal;
 
@@ -39,20 +39,19 @@ pub fn get_agent_identity(explicit: Option<&str>) -> Result<String> {
     }
 
     for var in IDENTITY_VARS {
-        if let Ok(name) = env::var(var) {
-            if let Some(name) = normalize_identity(&name) {
-                return Ok(name);
-            }
+        if let Ok(name) = env::var(var)
+            && let Some(name) = normalize_identity(&name)
+        {
+            return Ok(name);
         }
     }
 
     // Fall back to $USER only in interactive (TTY) sessions
-    if std::io::stdin().is_terminal() {
-        if let Ok(name) = env::var("USER") {
-            if let Some(name) = normalize_identity(&name) {
-                return Ok(name);
-            }
-        }
+    if std::io::stdin().is_terminal()
+        && let Ok(name) = env::var("USER")
+        && let Some(name) = normalize_identity(&name)
+    {
+        return Ok(name);
     }
 
     bail!(

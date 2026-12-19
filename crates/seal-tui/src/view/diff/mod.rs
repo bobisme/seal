@@ -17,16 +17,16 @@ mod side_by_side;
 mod text_util;
 mod unified;
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer};
+use crate::render_backend::{OptimizedBuffer, buffer_draw_text, buffer_fill_rect};
 
 use super::components::Rect;
 use crate::db::ThreadSummary;
 use crate::diff::{DiffLine, DiffLineKind, ParsedDiff};
 use crate::layout::{
-    block_height, BLOCK_MARGIN, BLOCK_PADDING, SBS_LINE_NUM_WIDTH, THREAD_COL_WIDTH,
-    UNIFIED_LINE_NUM_WIDTH,
+    BLOCK_MARGIN, BLOCK_PADDING, SBS_LINE_NUM_WIDTH, THREAD_COL_WIDTH, UNIFIED_LINE_NUM_WIDTH,
+    block_height,
 };
-use crate::markdown::{draw_markdown_content, markdown_line_bg, MarkdownContent};
+use crate::markdown::{MarkdownContent, draw_markdown_content, markdown_line_bg};
 use crate::syntax::{HighlightSpan, Highlighter};
 use crate::theme::Theme;
 
@@ -36,14 +36,14 @@ pub use analysis::{diff_change_counts, map_threads_to_diff};
 use analysis::{build_thread_ranges, line_in_thread_ranges};
 use comments::{comment_block_rows, emit_comment_block, emit_outdated_preview};
 use context::{
-    build_context_items, calculate_context_ranges, emit_orphaned_context_section,
-    emit_remaining_orphaned_comments, group_context_ranges_by_hunks, render_context_item_block,
-    render_context_line_wrapped_row, OrphanedRenderState,
+    OrphanedRenderState, build_context_items, calculate_context_ranges,
+    emit_orphaned_context_section, emit_remaining_orphaned_comments, group_context_ranges_by_hunks,
+    render_context_item_block, render_context_line_wrapped_row,
 };
 use helpers::{
-    comment_block_area, comment_content_area, diff_content_width, diff_margin_area,
-    draw_block_base_line, draw_block_text_line, draw_file_header_line, draw_plain_line_with_right,
-    PlainLineContent,
+    PlainLineContent, comment_block_area, comment_content_area, diff_content_width,
+    diff_margin_area, draw_block_base_line, draw_block_text_line, draw_file_header_line,
+    draw_plain_line_with_right,
 };
 use side_by_side::{render_side_by_side_line_block, render_side_by_side_line_wrapped_row};
 use text_util::wrap_content;
@@ -569,25 +569,23 @@ fn render_file_with_diff(
         .copied()
         .collect();
     let mut orphaned_context: Option<OrphanedContext<'_>> = None;
-    if !previewable_orphans.is_empty() {
-        if let Some(content) = &entry.file_content {
-            let orphaned_deref: Vec<&ThreadSummary> =
-                previewable_orphans.iter().map(|t| **t).collect();
-            let hunk_ranges = crate::diff::hunk_exclusion_ranges(&diff.hunks);
-            #[allow(clippy::cast_possible_wrap)]
-            let total_lines = content.start_line + content.lines.len() as i64 - 1;
-            let ranges =
-                calculate_context_ranges(&orphaned_deref, total_lines as usize, &hunk_ranges);
-            let sections = group_context_ranges_by_hunks(ranges, &hunk_ranges);
-            if sections.iter().any(|section| !section.is_empty()) {
-                orphaned_context = Some(OrphanedContext {
-                    sections,
-                    threads: orphaned_deref,
-                    lines: content.lines.as_slice(),
-                    highlights: entry.file_highlighted_lines.as_slice(),
-                    start_line: content.start_line,
-                });
-            }
+    if !previewable_orphans.is_empty()
+        && let Some(content) = &entry.file_content
+    {
+        let orphaned_deref: Vec<&ThreadSummary> = previewable_orphans.iter().map(|t| **t).collect();
+        let hunk_ranges = crate::diff::hunk_exclusion_ranges(&diff.hunks);
+        #[allow(clippy::cast_possible_wrap)]
+        let total_lines = content.start_line + content.lines.len() as i64 - 1;
+        let ranges = calculate_context_ranges(&orphaned_deref, total_lines as usize, &hunk_ranges);
+        let sections = group_context_ranges_by_hunks(ranges, &hunk_ranges);
+        if sections.iter().any(|section| !section.is_empty()) {
+            orphaned_context = Some(OrphanedContext {
+                sections,
+                threads: orphaned_deref,
+                lines: content.lines.as_slice(),
+                highlights: entry.file_highlighted_lines.as_slice(),
+                start_line: content.start_line,
+            });
         }
     }
     let line_area = diff_margin_area(area);
@@ -653,10 +651,10 @@ fn render_file_with_diff(
             // build_outdated_previews`) get a code preview at the anchor
             // commit before the comment block; unknown threads (no preview)
             // fall straight through to the plain comment block, as before.
-            if thread.outdated {
-                if let Some(preview) = &thread.outdated_preview {
-                    emit_outdated_preview(cursor, area, preview, sctx.wrap);
-                }
+            if thread.outdated
+                && let Some(preview) = &thread.outdated_preview
+            {
+                emit_outdated_preview(cursor, area, preview, sctx.wrap);
             }
             if let Some(comments) = sctx.all_comments.get(&thread.thread_id) {
                 let rows = comment_block_rows(thread, comments, area);
@@ -970,24 +968,24 @@ fn render_unified_display_items(
     let mut section_idx = 0usize;
     for (idx, display_line) in display_data.display_lines.iter().enumerate() {
         if matches!(display_line, DisplayLine::HunkHeader) {
-            if let Some(context) = orphaned_context {
-                if let Some(section) = context.sections.get(section_idx) {
-                    emit_orphaned_context_section(
-                        cursor,
-                        ctx.line_area,
-                        ctx.area,
-                        context,
-                        section,
-                        ctx.wrap,
-                        &mut OrphanedRenderState {
-                            all_comments: ctx.all_comments,
-                            thread_positions: ctx.thread_positions,
-                            emitted_threads,
-                            last_line_num,
-                            highlighter: ctx.highlighter,
-                        },
-                    );
-                }
+            if let Some(context) = orphaned_context
+                && let Some(section) = context.sections.get(section_idx)
+            {
+                emit_orphaned_context_section(
+                    cursor,
+                    ctx.line_area,
+                    ctx.area,
+                    context,
+                    section,
+                    ctx.wrap,
+                    &mut OrphanedRenderState {
+                        all_comments: ctx.all_comments,
+                        thread_positions: ctx.thread_positions,
+                        emitted_threads,
+                        last_line_num,
+                        highlighter: ctx.highlighter,
+                    },
+                );
             }
             section_idx = section_idx.saturating_add(1);
         }
@@ -1127,24 +1125,24 @@ fn render_file_diff_unified(
         &mut last_line_num,
     );
 
-    if let Some(context) = orphaned_context {
-        if let Some(section) = context.sections.get(section_idx) {
-            emit_orphaned_context_section(
-                cursor,
-                ctx.line_area,
-                ctx.area,
-                context,
-                section,
-                ctx.wrap,
-                &mut OrphanedRenderState {
-                    all_comments: ctx.all_comments,
-                    thread_positions: ctx.thread_positions,
-                    emitted_threads: &mut emitted_threads,
-                    last_line_num: &mut last_line_num,
-                    highlighter: ctx.highlighter,
-                },
-            );
-        }
+    if let Some(context) = orphaned_context
+        && let Some(section) = context.sections.get(section_idx)
+    {
+        emit_orphaned_context_section(
+            cursor,
+            ctx.line_area,
+            ctx.area,
+            context,
+            section,
+            ctx.wrap,
+            &mut OrphanedRenderState {
+                all_comments: ctx.all_comments,
+                thread_positions: ctx.thread_positions,
+                emitted_threads: &mut emitted_threads,
+                last_line_num: &mut last_line_num,
+                highlighter: ctx.highlighter,
+            },
+        );
     }
     emitted_threads
 }
@@ -1251,24 +1249,24 @@ fn render_file_diff_sbs(
     let mut section_idx = 0usize;
     for (idx, sbs_line) in sbs_lines.iter().enumerate() {
         if sbs_line.is_header {
-            if let Some(context) = orphaned_context {
-                if let Some(section) = context.sections.get(section_idx) {
-                    emit_orphaned_context_section(
-                        cursor,
-                        ctx.line_area,
-                        ctx.area,
-                        context,
-                        section,
-                        ctx.wrap,
-                        &mut OrphanedRenderState {
-                            all_comments: ctx.all_comments,
-                            thread_positions: ctx.thread_positions,
-                            emitted_threads: &mut emitted_threads,
-                            last_line_num: &mut last_line_num,
-                            highlighter: ctx.highlighter,
-                        },
-                    );
-                }
+            if let Some(context) = orphaned_context
+                && let Some(section) = context.sections.get(section_idx)
+            {
+                emit_orphaned_context_section(
+                    cursor,
+                    ctx.line_area,
+                    ctx.area,
+                    context,
+                    section,
+                    ctx.wrap,
+                    &mut OrphanedRenderState {
+                        all_comments: ctx.all_comments,
+                        thread_positions: ctx.thread_positions,
+                        emitted_threads: &mut emitted_threads,
+                        last_line_num: &mut last_line_num,
+                        highlighter: ctx.highlighter,
+                    },
+                );
             }
             section_idx = section_idx.saturating_add(1);
         }
@@ -1315,14 +1313,14 @@ fn render_file_diff_sbs(
         };
 
         // Record new-side line mapping for comment targeting (right side = new)
-        if !sbs_line.is_header {
-            if let Some(right) = &sbs_line.right {
-                let nl = i64::from(right.line_num);
-                let base = cursor.stream_row;
-                let mut lm = ctx.line_map.borrow_mut();
-                for r in 0..sbs_rows {
-                    lm.insert(base + r, nl);
-                }
+        if !sbs_line.is_header
+            && let Some(right) = &sbs_line.right
+        {
+            let nl = i64::from(right.line_num);
+            let base = cursor.stream_row;
+            let mut lm = ctx.line_map.borrow_mut();
+            for r in 0..sbs_rows {
+                lm.insert(base + r, nl);
             }
         }
         if !sbs_line.is_header {
@@ -1355,43 +1353,42 @@ fn render_file_diff_sbs(
                     .threads
                     .iter()
                     .find(|t| t.thread_id == comment_anchor.thread_id)
+                    && let Some(comments) = ctx.all_comments.get(&comment_anchor.thread_id)
                 {
-                    if let Some(comments) = ctx.all_comments.get(&comment_anchor.thread_id) {
-                        let rows = comment_block_rows(thread, comments, ctx.area);
-                        let is_cursor = cursor.is_cursor_at(rows);
-                        let hl = is_cursor || cursor.is_selected_at(rows);
-                        emit_comment_block(
-                            cursor,
-                            ctx.area,
-                            thread,
-                            comments,
-                            hl,
-                            is_cursor,
-                            ctx.highlighter,
-                        );
-                    }
+                    let rows = comment_block_rows(thread, comments, ctx.area);
+                    let is_cursor = cursor.is_cursor_at(rows);
+                    let hl = is_cursor || cursor.is_selected_at(rows);
+                    emit_comment_block(
+                        cursor,
+                        ctx.area,
+                        thread,
+                        comments,
+                        hl,
+                        is_cursor,
+                        ctx.highlighter,
+                    );
                 }
             }
         }
     }
-    if let Some(context) = orphaned_context {
-        if let Some(section) = context.sections.get(section_idx) {
-            emit_orphaned_context_section(
-                cursor,
-                ctx.line_area,
-                ctx.area,
-                context,
-                section,
-                ctx.wrap,
-                &mut OrphanedRenderState {
-                    all_comments: ctx.all_comments,
-                    thread_positions: ctx.thread_positions,
-                    emitted_threads: &mut emitted_threads,
-                    last_line_num: &mut last_line_num,
-                    highlighter: ctx.highlighter,
-                },
-            );
-        }
+    if let Some(context) = orphaned_context
+        && let Some(section) = context.sections.get(section_idx)
+    {
+        emit_orphaned_context_section(
+            cursor,
+            ctx.line_area,
+            ctx.area,
+            context,
+            section,
+            ctx.wrap,
+            &mut OrphanedRenderState {
+                all_comments: ctx.all_comments,
+                thread_positions: ctx.thread_positions,
+                emitted_threads: &mut emitted_threads,
+                last_line_num: &mut last_line_num,
+                highlighter: ctx.highlighter,
+            },
+        );
     }
     emitted_threads
 }
@@ -1415,10 +1412,10 @@ pub fn render_diff_stream(buffer: &mut OptimizedBuffer, area: Rect, params: &Dif
     };
 
     // Render description block if present
-    if let Some(desc) = params.description {
-        if !desc.trim().is_empty() {
-            render_description_block(&mut cursor, area, desc, params.highlighter, params.theme);
-        }
+    if let Some(desc) = params.description
+        && !desc.trim().is_empty()
+    {
+        render_description_block(&mut cursor, area, desc, params.highlighter, params.theme);
     }
 
     let files = params.files;

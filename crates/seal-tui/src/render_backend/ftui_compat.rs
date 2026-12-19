@@ -251,7 +251,10 @@ pub fn event_from_ftui(event: ft::Event) -> Option<Event> {
         } else {
             Event::FocusLost
         }),
-        ft::Event::Clipboard(_) | ft::Event::Tick => None,
+        ft::Event::Clipboard(_)
+        | ft::Event::Tick
+        | ft::Event::Ime(_)
+        | ft::Event::TerminalResponse(_) => None,
     }
 }
 

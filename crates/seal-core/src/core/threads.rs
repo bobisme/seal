@@ -1,10 +1,10 @@
 //! Thread service — create, list, resolve, reopen.
 
 use crate::events::{
-    get_agent_identity, new_thread_id, CodeSelection, Event, EventEnvelope, Resolution,
-    ThreadCreated, ThreadReopened, ThreadResolved,
+    CodeSelection, Event, EventEnvelope, Resolution, ThreadCreated, ThreadReopened, ThreadResolved,
+    get_agent_identity, new_thread_id,
 };
-use crate::log::{open_or_create_review, AppendLog};
+use crate::log::{AppendLog, open_or_create_review};
 use crate::projection::{ProjectionDb, ThreadDetail, ThreadSummary};
 
 use super::{CoreContext, CoreError, CoreResult};
@@ -271,8 +271,8 @@ impl<'a> ThreadService<'a> {
 mod tests {
     use super::*;
     use crate::events::{ReviewCreated, ReviewMerged};
-    use crate::log::{open_or_create_review, AppendLog};
-    use tempfile::{tempdir, TempDir};
+    use crate::log::{AppendLog, open_or_create_review};
+    use tempfile::{TempDir, tempdir};
 
     fn init_context() -> (TempDir, CoreContext) {
         let dir = tempdir().expect("tempdir");
@@ -354,10 +354,11 @@ mod tests {
             .expect_err("missing review should fail");
 
         assert!(matches!(err, CoreError::ReviewNotFound { .. }));
-        assert!(!ctx
-            .seal_root()
-            .join(".seal/reviews/cr-missing/events.jsonl")
-            .exists());
+        assert!(
+            !ctx.seal_root()
+                .join(".seal/reviews/cr-missing/events.jsonl")
+                .exists()
+        );
     }
 
     #[test]

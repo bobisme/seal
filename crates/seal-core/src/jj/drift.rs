@@ -5,7 +5,7 @@
 //!
 //! This module parses unified diffs and tracks how insertions/deletions shift line numbers.
 
-use anyhow::{bail, Result};
+use anyhow::{Result, bail};
 
 use crate::scm::ScmRepo;
 
@@ -615,7 +615,7 @@ pub fn drift_range_through_hunks(hunks: &[Hunk], start: u32, end: u32) -> Result
 /// so the arithmetic must be safe even for headers no real diff would emit.
 #[cfg(kani)]
 mod proofs {
-    use super::{advance_hunk_line, hunk_old_end, shift_for_hunk_before, DiffLine};
+    use super::{DiffLine, advance_hunk_line, hunk_old_end, shift_for_hunk_before};
 
     /// `hunk_old_end` never panics, and when it returns a value that value is
     /// never less than `old_start - 1` (stated as `end + 1 >= old_start` to
@@ -883,11 +883,13 @@ index 1234567..abcdefg 100644
     #[test]
     fn test_drift_result_is_valid() {
         assert!(DriftResult::Unchanged { current_line: 5 }.is_valid());
-        assert!(DriftResult::Shifted {
-            original_line: 5,
-            current_line: 7
-        }
-        .is_valid());
+        assert!(
+            DriftResult::Shifted {
+                original_line: 5,
+                current_line: 7
+            }
+            .is_valid()
+        );
         assert!(!DriftResult::Modified.is_valid());
         assert!(!DriftResult::Deleted.is_valid());
     }
@@ -1449,10 +1451,10 @@ new file mode 100644
                 DriftResult::Unchanged { current_line }
                 | DriftResult::Shifted { current_line, .. } => {
                     any_survivor_or_edit = true;
-                    if let Some(previous) = last {
-                        if previous.checked_add(1) != Some(current_line) {
-                            intact = false;
-                        }
+                    if let Some(previous) = last
+                        && previous.checked_add(1) != Some(current_line)
+                    {
+                        intact = false;
                     }
                     first.get_or_insert(current_line);
                     last = Some(current_line);

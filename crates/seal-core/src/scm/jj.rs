@@ -1,8 +1,8 @@
 use anyhow::{Context, Result};
 use std::path::{Path, PathBuf};
 
-use crate::jj::{resolve_workspace_root, JjRepo};
-use crate::scm::{validate_anchor, validate_repo_relative_path, PathChange, ScmKind, ScmRepo};
+use crate::jj::{JjRepo, resolve_workspace_root};
+use crate::scm::{PathChange, ScmKind, ScmRepo, validate_anchor, validate_repo_relative_path};
 
 #[derive(Debug, Clone)]
 pub struct JjScmRepo {

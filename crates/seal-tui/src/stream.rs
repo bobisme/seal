@@ -11,8 +11,8 @@ use crate::text::wrap_text_preserve;
 
 // Re-export for downstream users that were importing from stream::
 pub use crate::layout::{
-    block_height, BLOCK_LEFT_PAD, BLOCK_MARGIN, BLOCK_PADDING, BLOCK_RIGHT_PAD, BLOCK_SIDE_MARGIN,
-    SIDE_BY_SIDE_MIN_WIDTH,
+    BLOCK_LEFT_PAD, BLOCK_MARGIN, BLOCK_PADDING, BLOCK_RIGHT_PAD, BLOCK_SIDE_MARGIN,
+    SIDE_BY_SIDE_MIN_WIDTH, block_height,
 };
 
 pub struct StreamLayout {
@@ -201,18 +201,18 @@ pub fn compute_stream_layout(params: &StreamLayoutParams<'_>) -> StreamLayout {
                         + threads_comment_height(&anchored_threads, all_comments, content_width);
 
                     if !orphaned_threads.is_empty() {
-                        if !previewable_orphans.is_empty() {
-                            if let Some(content) = &entry.file_content {
-                                let hunk_ranges = crate::diff::hunk_exclusion_ranges(&diff.hunks);
-                                count += orphaned_context_display_count(
-                                    content.lines.as_slice(),
-                                    content.start_line,
-                                    &previewable_orphans,
-                                    &hunk_ranges,
-                                    wrap,
-                                    content_width,
-                                );
-                            }
+                        if !previewable_orphans.is_empty()
+                            && let Some(content) = &entry.file_content
+                        {
+                            let hunk_ranges = crate::diff::hunk_exclusion_ranges(&diff.hunks);
+                            count += orphaned_context_display_count(
+                                content.lines.as_slice(),
+                                content.start_line,
+                                &previewable_orphans,
+                                &hunk_ranges,
+                                wrap,
+                                content_width,
+                            );
                         }
                         for preview in &outdated_previews {
                             count += outdated_preview_row_count(preview, wrap, content_width);
@@ -440,10 +440,10 @@ fn context_display_count(
     let mut count = 0usize;
     let mut prev_end: Option<i64> = None;
     for (start, end) in merged {
-        if let Some(pe) = prev_end {
-            if start > pe + 1 {
-                count += 1; // separator line
-            }
+        if let Some(pe) = prev_end
+            && start > pe + 1
+        {
+            count += 1; // separator line
         }
         let max_width = context_wrap_width(content_width);
         for line in start..=end {
@@ -535,10 +535,10 @@ fn orphaned_context_display_count(
     let mut count = 0usize;
     let mut prev_end: Option<i64> = None;
     for (start, end) in merged {
-        if let Some(pe) = prev_end {
-            if start > pe + 1 {
-                count += 1; // separator line
-            }
+        if let Some(pe) = prev_end
+            && start > pe + 1
+        {
+            count += 1; // separator line
         }
         let max_width = context_wrap_width(content_width);
         for line in start..=end {

@@ -1,8 +1,8 @@
 //! Sync service — sync projection, rebuild, accept regression.
 
 use crate::projection::{
-    rebuild_from_review_logs, rebuild_review_from_log, sync_from_review_logs, ProjectionDb,
-    SyncReport,
+    ProjectionDb, SyncReport, rebuild_from_review_logs, rebuild_review_from_log,
+    sync_from_review_logs,
 };
 
 use super::{CoreContext, CoreError, CoreResult};
@@ -80,10 +80,10 @@ mod tests {
         CodeSelection, CommentAdded, Event, EventEnvelope, ReviewCreated, ReviewRetargeted,
         ReviewerVoted, ReviewersRequested, ThreadCreated, ThreadResolved, VoteType,
     };
-    use crate::log::{open_or_create_review, review_events_path, AppendLog};
+    use crate::log::{AppendLog, open_or_create_review, review_events_path};
     use crate::projection::AnomalyKind;
     use rusqlite::types::Value;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     fn init_context() -> (TempDir, CoreContext) {
         let dir = tempdir().expect("tempdir");
@@ -452,10 +452,12 @@ mod tests {
             report.anomalies
         );
         if remove_other_log {
-            assert!(report
-                .anomalies
-                .iter()
-                .any(|a| a.review_id == "cr-b" && a.kind == AnomalyKind::Missing));
+            assert!(
+                report
+                    .anomalies
+                    .iter()
+                    .any(|a| a.review_id == "cr-b" && a.kind == AnomalyKind::Missing)
+            );
         }
 
         assert_eq!(dump_review_rows(&db, "cr-b"), b_before);

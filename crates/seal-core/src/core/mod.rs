@@ -30,7 +30,7 @@ pub use errors::{CoreError, CoreResult};
 
 use std::path::{Path, PathBuf};
 
-use crate::projection::{sync_from_review_logs, ProjectionDb};
+use crate::projection::{ProjectionDb, sync_from_review_logs};
 use crate::version::require_v2;
 
 /// Context for seal-core services.

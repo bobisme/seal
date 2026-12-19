@@ -2,8 +2,8 @@ use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::{Command, Output};
 
-use serde_json::{json, Value};
-use tempfile::{tempdir, TempDir};
+use serde_json::{Value, json};
+use tempfile::{TempDir, tempdir};
 
 struct Repo(TempDir);
 
@@ -549,10 +549,12 @@ fn history_and_object_loss_are_explicit_and_legacy_block_links_remain_unknown() 
     );
     assert_eq!(missing_object["diff"], Value::Null);
     assert_eq!(missing_object["missing"][0]["kind"], "diff");
-    assert!(missing_object["missing"][0]["detail"]
-        .as_str()
-        .expect("explanation")
-        .contains(missing_oid));
+    assert!(
+        missing_object["missing"][0]["detail"]
+            .as_str()
+            .expect("explanation")
+            .contains(missing_oid)
+    );
     failure(
         repo.invoke(
             "reader",
@@ -679,10 +681,12 @@ fn jj_verification_pins_the_voted_commit_across_retarget() {
     assert_eq!(verify["complete"], true);
     assert_eq!(verify["diff"]["from_commit"], vote["voted_commit"]);
     assert_eq!(verify["diff"]["to_commit"], target["target_commit"]);
-    assert!(verify["diff"]["patch"]
-        .as_str()
-        .expect("patch")
-        .contains("+fixed"));
+    assert!(
+        verify["diff"]["patch"]
+            .as_str()
+            .expect("patch")
+            .contains("+fixed")
+    );
     assert_eq!(verify["prior_blockers"][0]["outdated"], true);
 }
 

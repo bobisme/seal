@@ -6,7 +6,6 @@ edition.workspace = true
 license.workspace = true
 authors.workspace = true
 repository.workspace = true
-homepage.workspace = true
 keywords.workspace = true
 categories.workspace = true
 
@@ -19,7 +18,6 @@ serde_json.workspace = true
 # Rendering
 ftui-core.workspace = true
 ftui-render.workspace = true
-ftui-style.workspace = true
 palette.workspace = true
 
 # Syntax highlighting

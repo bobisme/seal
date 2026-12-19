@@ -1,13 +1,13 @@
 //! Review detail screen rendering
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Rgba, Style};
+use crate::render_backend::{OptimizedBuffer, Rgba, Style, buffer_draw_text, buffer_fill_rect};
 
 use super::components::{
-    dim_rect, draw_help_bar, draw_help_bar_with_bg, draw_text_truncated, truncate_path, HotkeyHint,
-    Rect,
+    HotkeyHint, Rect, dim_rect, draw_help_bar, draw_help_bar_with_bg, draw_text_truncated,
+    truncate_path,
 };
 use super::diff::{
-    diff_change_counts, render_diff_stream, render_pinned_header_block, DiffStreamParams,
+    DiffStreamParams, diff_change_counts, render_diff_stream, render_pinned_header_block,
 };
 use crate::layout::{BLOCK_MARGIN, BLOCK_PADDING, DIFF_MARGIN};
 use crate::model::{Focus, LayoutMode, Model, SidebarItem};

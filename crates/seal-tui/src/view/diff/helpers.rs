@@ -1,7 +1,7 @@
 //! Block, diff, and comment bar helpers — core draw primitives.
 
 use crate::render_backend::{
-    buffer_draw_text, buffer_fill_rect, color_lerp, OptimizedBuffer, Rgba, Style,
+    OptimizedBuffer, Rgba, Style, buffer_draw_text, buffer_fill_rect, color_lerp,
 };
 
 use crate::layout::{
@@ -11,8 +11,8 @@ use crate::layout::{
 use crate::theme::Theme;
 use crate::view::components::Rect;
 
-use super::text_util::truncate_chars;
 use super::ChangeCounts;
+use super::text_util::truncate_chars;
 
 // --- Block helpers (for file headers, pinned headers, comments) ---
 

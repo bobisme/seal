@@ -12,7 +12,7 @@ use seal_core::projection::{ReviewDetail, ThreadSummary};
 use seal_core::range::{
     approval_coverage, detect_stale_base, resolve_review_range, resolve_target_commit,
 };
-use seal_core::scm::{git_diff_changed_paths, ScmRepo};
+use seal_core::scm::{ScmRepo, git_diff_changed_paths};
 use seal_core::sealignore::{AllFilesIgnoredError, SealIgnore};
 
 /// Thread status with drift information.
@@ -307,10 +307,12 @@ fn group_threads_by_file(
             }));
     }
 
-    serde_json::json!(by_file
-        .into_iter()
-        .map(|(file, threads)| serde_json::json!({ "file": file, "threads": threads }))
-        .collect::<Vec<_>>())
+    serde_json::json!(
+        by_file
+            .into_iter()
+            .map(|(file, threads)| serde_json::json!({ "file": file, "threads": threads }))
+            .collect::<Vec<_>>()
+    )
 }
 
 #[cfg(test)]

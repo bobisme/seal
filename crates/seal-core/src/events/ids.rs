@@ -4,7 +4,7 @@
 //! Comments use thread child IDs: th-xxx.1, th-xxx.2, etc.
 //! Powered by terseid for adaptive-length, collision-resistant IDs.
 
-use terseid::{parse_id, IdConfig, IdGenerator};
+use terseid::{IdConfig, IdGenerator, parse_id};
 
 /// Length of the random suffix (in base36 chars).
 ///
@@ -30,9 +30,9 @@ fn random_seed() -> [u8; 16] {
 
 /// Generate a valid ID, retrying if the hash doesn't satisfy terseid's
 /// parse rules (e.g., 4+ char hashes must contain at least one digit).
-fn generate_valid_id(gen: &IdGenerator) -> String {
+fn generate_valid_id(generator: &IdGenerator) -> String {
     for _ in 0..100 {
-        let id = gen.candidate(random_seed(), HASH_LENGTH);
+        let id = generator.candidate(random_seed(), HASH_LENGTH);
         if parse_id(&id).is_ok() {
             return id;
         }

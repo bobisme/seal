@@ -2,10 +2,11 @@
 
 use crate::events::ids::new_vote_id;
 use crate::events::{
-    get_agent_identity, new_review_id, Event, EventEnvelope, ReviewAbandoned, ReviewApproved,
-    ReviewCreated, ReviewMerged, ReviewRetargeted, ReviewerVoted, ReviewersRequested, VoteType,
+    Event, EventEnvelope, ReviewAbandoned, ReviewApproved, ReviewCreated, ReviewMerged,
+    ReviewRetargeted, ReviewerVoted, ReviewersRequested, VoteType, get_agent_identity,
+    new_review_id,
 };
-use crate::log::{open_or_create_review, AppendLog, ReviewLog};
+use crate::log::{AppendLog, ReviewLog, open_or_create_review};
 use crate::projection::review_history::ReviewHistory;
 use crate::projection::{ProjectionDb, ReviewDetail, ReviewSummary};
 use crate::scm::ScmRepo;
@@ -145,17 +146,17 @@ impl<'a> ReviewService<'a> {
         log.append(&event).map_err(CoreError::Internal)?;
 
         // Request reviewers if specified
-        if let Some(reviewers) = reviewers {
-            if !reviewers.is_empty() {
-                let reviewer_event = EventEnvelope::new(
-                    &author_str,
-                    Event::ReviewersRequested(ReviewersRequested {
-                        review_id: review_id.clone(),
-                        reviewers,
-                    }),
-                );
-                log.append(&reviewer_event).map_err(CoreError::Internal)?;
-            }
+        if let Some(reviewers) = reviewers
+            && !reviewers.is_empty()
+        {
+            let reviewer_event = EventEnvelope::new(
+                &author_str,
+                Event::ReviewersRequested(ReviewersRequested {
+                    review_id: review_id.clone(),
+                    reviewers,
+                }),
+            );
+            log.append(&reviewer_event).map_err(CoreError::Internal)?;
         }
 
         Ok(review_id)
@@ -633,12 +634,12 @@ fn discover_legacy_base(scm: &dyn ScmRepo, target: &str) -> CoreResult<Option<St
 #[cfg(test)]
 mod tests {
     use super::*;
-    use crate::log::{open_or_create_review, AppendLog};
-    use crate::scm::git::GitRepo;
+    use crate::log::{AppendLog, open_or_create_review};
     use crate::scm::ScmKind;
+    use crate::scm::git::GitRepo;
     use std::path::Path;
     use std::process::Command;
-    use tempfile::{tempdir, TempDir};
+    use tempfile::{TempDir, tempdir};
 
     /// A minimal `ScmRepo` whose `discover_base_commit` returns a fixed
     /// answer and whose `is_ancestor` uses the trait's default (`Ok(false)`).
@@ -797,11 +798,10 @@ mod tests {
             .to_string()
     }
 
-    fn commit_file(repo: &Path, path: &str, body: &str, message: &str) -> String {
+    fn commit_file(repo: &Path, path: &str, body: &str, message: &str) {
         std::fs::write(repo.join(path), body).expect("write committed file");
         run_git(repo, &["add", path]);
         run_git(repo, &["commit", "-m", message]);
-        git_head(repo)
     }
 
     fn init_detached_git_context() -> (TempDir, CoreContext, GitRepo, String) {
@@ -809,7 +809,8 @@ mod tests {
         run_git(dir.path(), &["init"]);
         run_git(dir.path(), &["config", "user.email", "test@example.com"]);
         run_git(dir.path(), &["config", "user.name", "Test User"]);
-        let base_commit = commit_file(dir.path(), "base.txt", "base\n", "base");
+        commit_file(dir.path(), "base.txt", "base\n", "base");
+        let base_commit = git_head(dir.path());
         run_git(dir.path(), &["checkout", "--detach"]);
         commit_file(dir.path(), "feature.txt", "feature\n", "feature");
 
@@ -932,7 +933,8 @@ mod tests {
             .approve(&review_id, Some("security"), Some(old_target.clone()))
             .expect("approve");
 
-        let new_target = commit_file(dir.path(), "fix.txt", "fixed\n", "fix");
+        commit_file(dir.path(), "fix.txt", "fixed\n", "fix");
+        let new_target = git_head(dir.path());
         let result = ctx
             .services()
             .expect("services")
@@ -1136,12 +1138,11 @@ mod tests {
         fn new() -> Self {
             let dir = tempdir().expect("tempdir");
             let root = dir.path();
-            run_git(root, &["init", "-q"]);
+            run_git(root, &["init", "-q", "-b", "main"]);
             run_git(root, &["config", "user.email", "test@example.com"]);
             run_git(root, &["config", "user.name", "Test User"]);
             std::fs::write(root.join(".git/info/exclude"), ".seal/\n").expect("exclude");
             commit_file(root, "trunk-0.txt", "0\n", "trunk-0");
-            run_git(root, &["branch", "-M", "main"]);
             run_git(root, &["checkout", "-q", "--detach"]);
 
             let seal_dir = root.join(".seal");
@@ -1460,9 +1461,11 @@ mod tests {
         let stale = crate::range::detect_stale_base(&ws.scm, &ws.review(&id), &range)
             .expect("stale base warning");
         assert_eq!(stale.discovered, trunk);
-        assert!(stale
-            .warning(&id)
-            .contains(&format!("seal reviews retarget {id}")));
+        assert!(
+            stale
+                .warning(&id)
+                .contains(&format!("seal reviews retarget {id}"))
+        );
         assert_eq!(subjects(ws.root(), &range.base, &range.target).len(), 3);
 
         let result = ws.retarget(&id, None).expect("retarget");

@@ -114,6 +114,12 @@ If you use jj, working-copy operations (squash, rebase, workspace merge) can occ
 
 Creates a sample repo with reviews, threads, and multiple agents. See [docs/demo.md](docs/demo.md) for the walkthrough.
 
+## Development
+
+Use current stable Rust (edition 2024). `just check` runs formatting, Clippy,
+and the test suite. `just test` uses [cargo-nextest](https://nexte.st/) when
+installed, then runs doctests with Cargo. Otherwise it runs `cargo test --workspace`.
+
 ## Status
 
 Beta. Linux + macOS. Requires git; jj optional. CLI may change between minor versions.

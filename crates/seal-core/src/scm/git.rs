@@ -1,10 +1,10 @@
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::path::{Path, PathBuf};
 use std::process::Command;
 
 use crate::scm::{
-    parse_git_name_status_z, validate_anchor, validate_repo_relative_path, PathChange, ScmKind,
-    ScmRepo,
+    PathChange, ScmKind, ScmRepo, parse_git_name_status_z, validate_anchor,
+    validate_repo_relative_path,
 };
 
 #[derive(Debug, Clone)]
@@ -56,11 +56,7 @@ impl GitRepo {
 
         let stdout = String::from_utf8(output.stdout).ok()?;
         let value = stdout.trim().to_string();
-        if value.is_empty() {
-            None
-        } else {
-            Some(value)
-        }
+        if value.is_empty() { None } else { Some(value) }
     }
 
     /// Return the configured upstream of the current branch, classified for
@@ -192,11 +188,7 @@ impl GitRepo {
             .ok()?;
 
         let base = output.trim().to_string();
-        if base.is_empty() {
-            None
-        } else {
-            Some(base)
-        }
+        if base.is_empty() { None } else { Some(base) }
     }
 }
 
@@ -478,12 +470,11 @@ impl ScmRepo for GitRepo {
         // merge base with the target is the upstream tip itself, which is
         // always at least as wide as the parent-of-target fallback the
         // caller (`resolve_new_review_base`) would otherwise use.
-        if let Some(Upstream::OwnCopy(upstream_ref)) = &upstream {
-            if let Some(base) = self.maybe_merge_base(upstream_ref, &target_commit) {
-                if base != target_commit {
-                    return Ok(Some(base));
-                }
-            }
+        if let Some(Upstream::OwnCopy(upstream_ref)) = &upstream
+            && let Some(base) = self.maybe_merge_base(upstream_ref, &target_commit)
+            && base != target_commit
+        {
+            return Ok(Some(base));
         }
 
         Ok(None)
@@ -709,9 +700,11 @@ mod tests {
         run_git_at(&repo_path, &["commit", "-m", "feat: other"]);
         let other_tip = repo.current_commit().expect("other tip");
 
-        assert!(!repo
-            .is_ancestor(&feature_tip, &other_tip)
-            .expect("ancestor"));
+        assert!(
+            !repo
+                .is_ancestor(&feature_tip, &other_tip)
+                .expect("ancestor")
+        );
     }
 
     #[test]
@@ -913,9 +906,10 @@ mod tests {
         // The upstream was skipped: the base is the farther `main` fork
         // point, not the (nearer, but wrong) release tip.
         assert_eq!(base, root);
-        assert!(repo
-            .is_ancestor(&base, &release_tip)
-            .expect("ancestor check"));
+        assert!(
+            repo.is_ancestor(&base, &release_tip)
+                .expect("ancestor check")
+        );
     }
 
     /// Same shape as the "skip" case above (upstream tip an ancestor of

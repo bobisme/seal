@@ -1,6 +1,6 @@
 //! Unified diff rendering (single-pane with +/- lines).
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Style};
+use crate::render_backend::{OptimizedBuffer, Style, buffer_draw_text, buffer_fill_rect};
 
 use crate::diff::{DiffLine, DiffLineKind};
 use crate::layout::UNIFIED_LINE_NUM_WIDTH;
@@ -10,7 +10,7 @@ use crate::theme::Theme;
 use super::helpers::{
     cursor_bg, cursor_fg, diff_content_width, diff_content_x, draw_diff_base_line, selection_bg,
 };
-use super::text_util::{draw_highlighted_text, draw_wrapped_line, HighlightContent, WrappedLine};
+use super::text_util::{HighlightContent, WrappedLine, draw_highlighted_text, draw_wrapped_line};
 use super::{DisplayLine, LineRenderCtx};
 
 pub(super) fn render_unified_diff_line_block(

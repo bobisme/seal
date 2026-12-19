@@ -79,7 +79,9 @@ pub fn extract_context(
 ) -> Result<CodeContext> {
     // Validate anchor range
     if anchor_start == 0 || anchor_end == 0 {
-        anyhow::bail!("Line numbers must be 1-based (got anchor_start={anchor_start}, anchor_end={anchor_end})");
+        anyhow::bail!(
+            "Line numbers must be 1-based (got anchor_start={anchor_start}, anchor_end={anchor_end})"
+        );
     }
     if anchor_start > anchor_end {
         anyhow::bail!("anchor_start ({anchor_start}) must be <= anchor_end ({anchor_end})");

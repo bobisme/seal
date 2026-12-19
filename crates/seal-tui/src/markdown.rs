@@ -2,7 +2,7 @@
 
 use std::sync::OnceLock;
 
-use crate::render_backend::{buffer_draw_text, color_lerp, OptimizedBuffer, Rgba, Style};
+use crate::render_backend::{OptimizedBuffer, Rgba, Style, buffer_draw_text, color_lerp};
 use crate::syntax::{HighlightSpan, Highlighter};
 use crate::text::{wrap_text, wrap_text_preserve};
 use crate::theme::Theme;
@@ -805,9 +805,11 @@ mod tests {
                     .map(|span| span.text.as_str())
                     .collect();
                 assert_eq!(code_text, "seal sync");
-                assert!(spans
-                    .iter()
-                    .any(|span| span.bold && span.text == "rebuilds"));
+                assert!(
+                    spans
+                        .iter()
+                        .any(|span| span.bold && span.text == "rebuilds")
+                );
             }
             other => panic!("expected styled content, got {other:?}"),
         }

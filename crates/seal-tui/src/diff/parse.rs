@@ -108,10 +108,10 @@ impl ParsedDiff {
 
         // Parse hunks
         while let Some(line) = lines.next() {
-            if line.starts_with("@@") {
-                if let Some(hunk) = Self::parse_hunk(line, &mut lines) {
-                    result.hunks.push(hunk);
-                }
+            if line.starts_with("@@")
+                && let Some(hunk) = Self::parse_hunk(line, &mut lines)
+            {
+                result.hunks.push(hunk);
             }
         }
 

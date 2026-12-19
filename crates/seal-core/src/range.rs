@@ -53,14 +53,14 @@ pub fn resolve_target_commit(scm: &dyn ScmRepo, review: &ReviewDetail) -> String
 pub fn resolve_review_range(scm: &dyn ScmRepo, review: &ReviewDetail) -> ReviewRange {
     let target = resolve_target_commit(scm, review);
 
-    if let Some(base) = &review.base_commit {
-        if let Ok(resolved) = scm.commit_for_anchor(base) {
-            return ReviewRange {
-                base: resolved,
-                target,
-                base_is_persisted: true,
-            };
-        }
+    if let Some(base) = &review.base_commit
+        && let Ok(resolved) = scm.commit_for_anchor(base)
+    {
+        return ReviewRange {
+            base: resolved,
+            target,
+            base_is_persisted: true,
+        };
     }
 
     let base = scm
@@ -385,7 +385,7 @@ pub fn approval_coverage_at(
 mod tests {
     use super::*;
     use crate::scm::{ScmKind, ScmRepo};
-    use anyhow::{bail, Result};
+    use anyhow::{Result, bail};
     use std::path::{Path, PathBuf};
 
     /// Minimal in-memory backend. Commits form one chain, newest last.
@@ -635,7 +635,7 @@ mod tests {
 
     mod git_exemption {
         use super::approved_review;
-        use crate::range::{approval_coverage, ApprovalCoverage, StaleReason};
+        use crate::range::{ApprovalCoverage, StaleReason, approval_coverage};
         use crate::scm::git::GitRepo;
         use std::path::Path;
         use std::process::Command;
@@ -983,11 +983,11 @@ mod tests {
     mod git_detached {
         use super::approved_review;
         use crate::range::{
-            approval_coverage, approval_coverage_at, effective_approval_target, ApprovalCoverage,
-            StaleReason,
+            ApprovalCoverage, StaleReason, approval_coverage, approval_coverage_at,
+            effective_approval_target,
         };
-        use crate::scm::git::GitRepo;
         use crate::scm::ScmRepo;
+        use crate::scm::git::GitRepo;
         use std::path::Path;
         use std::process::Command;
         use tempfile::TempDir;
@@ -1164,9 +1164,9 @@ mod tests {
 
     mod jj_rewrite {
         use super::approved_review;
-        use crate::range::{approval_coverage, ApprovalCoverage, StaleReason};
-        use crate::scm::jj::JjScmRepo;
+        use crate::range::{ApprovalCoverage, StaleReason, approval_coverage};
         use crate::scm::ScmRepo;
+        use crate::scm::jj::JjScmRepo;
         use std::path::Path;
         use std::process::Command;
 

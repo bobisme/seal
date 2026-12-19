@@ -1,6 +1,6 @@
 //! Text wrapping, truncation, and highlighted-text drawing utilities.
 
-use crate::render_backend::{buffer_draw_text, OptimizedBuffer, Rgba, Style};
+use crate::render_backend::{OptimizedBuffer, Rgba, Style, buffer_draw_text};
 
 use crate::syntax::HighlightSpan;
 use crate::text::wrap_text_preserve;

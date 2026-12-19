@@ -13,7 +13,7 @@ use syntect::highlighting::{
 };
 use syntect::parsing::{SyntaxReference, SyntaxSet};
 
-use crate::render_backend::{color_from_hex, Rgba};
+use crate::render_backend::{Rgba, color_from_hex};
 use crate::theme::Theme;
 
 /// Highlighted text span with color information
@@ -104,10 +104,10 @@ impl Highlighter {
         let path = Path::new(path);
 
         // First try by extension
-        if let Some(ext) = path.extension().and_then(|e| e.to_str()) {
-            if let Some(syntax) = self.syntax_set.find_syntax_by_extension(ext) {
-                return Some(syntax);
-            }
+        if let Some(ext) = path.extension().and_then(|e| e.to_str())
+            && let Some(syntax) = self.syntax_set.find_syntax_by_extension(ext)
+        {
+            return Some(syntax);
         }
 
         // Try by filename (for things like Makefile, Dockerfile)

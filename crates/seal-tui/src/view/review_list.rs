@@ -1,9 +1,9 @@
 //! Review list screen rendering
 
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Style};
+use crate::render_backend::{OptimizedBuffer, Style, buffer_draw_text, buffer_fill_rect};
 
 use super::components::{
-    draw_block, draw_help_bar_ext, draw_text_truncated, BlockLine, HotkeyHint, Rect,
+    BlockLine, HotkeyHint, Rect, draw_block, draw_help_bar_ext, draw_text_truncated,
 };
 use crate::model::{Model, ReviewFilter};
 

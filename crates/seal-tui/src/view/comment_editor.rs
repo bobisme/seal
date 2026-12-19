@@ -9,11 +9,11 @@ use crate::db::Comment;
 use crate::markdown::{
     draw_markdown_content, markdown_line_bg, render_markdown, render_markdown_with_highlighter,
 };
-use crate::render_backend::{buffer_draw_text, buffer_fill_rect, OptimizedBuffer, Style};
+use crate::render_backend::{OptimizedBuffer, Style, buffer_draw_text, buffer_fill_rect};
 
 use crate::model::{Focus, InlineEditor, Model};
 use crate::theme::Theme;
-use crate::view::components::{dim_rect, draw_help_bar_ext, draw_text_truncated, HotkeyHint, Rect};
+use crate::view::components::{HotkeyHint, Rect, dim_rect, draw_help_bar_ext, draw_text_truncated};
 
 /// Minimum editor panel height.
 const MIN_HEIGHT: u32 = 8;

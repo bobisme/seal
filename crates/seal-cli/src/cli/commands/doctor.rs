@@ -5,13 +5,13 @@ use serde::Serialize;
 use std::path::Path;
 use std::process::Command;
 
-use crate::cli::commands::init::{events_path, index_path, is_initialized, SEAL_DIR};
+use crate::cli::commands::init::{SEAL_DIR, events_path, index_path, is_initialized};
 use crate::output::{Formatter, OutputFormat};
 use seal_core::events::EventEnvelope;
 use seal_core::log::open_or_create;
-use seal_core::projection::{sync_from_log_with_backup, ProjectionDb};
-use seal_core::scm::{resolve_backend, BackendDetection, ScmPreference};
-use seal_core::version::{detect_version, DataVersion};
+use seal_core::projection::{ProjectionDb, sync_from_log_with_backup};
+use seal_core::scm::{BackendDetection, ScmPreference, resolve_backend};
+use seal_core::version::{DataVersion, detect_version};
 
 /// Result of a single health check.
 #[derive(Debug, Clone, Serialize)]
@@ -141,7 +141,9 @@ fn check_scm_backend(workspace_root: &Path, scm_preference: ScmPreference) -> Ch
                 CheckResult::warn(
                     "scm_backend",
                     &message,
-                    Some("Both backends are available; use `--scm git` or `--scm jj` to force a backend"),
+                    Some(
+                        "Both backends are available; use `--scm git` or `--scm jj` to force a backend",
+                    ),
                 )
             } else {
                 CheckResult::pass("scm_backend", &message)

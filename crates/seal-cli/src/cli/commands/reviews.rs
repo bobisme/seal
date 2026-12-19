@@ -1,6 +1,6 @@
 //! Implementation of `seal reviews` subcommands.
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use chrono::{DateTime, Duration, Utc};
 use std::path::Path;
 
@@ -10,10 +10,10 @@ use seal_core::anchor::{AnchorLocation, AnchorLocator, AnchorStatus};
 use seal_core::events::VoteType;
 use seal_core::projection::{ReviewDetail, ThreadSummary};
 use seal_core::range::{
-    approval_coverage, approval_coverage_at, resolve_new_review_base, resolve_review_range,
-    resolve_target_commit, ApprovalCoverage, StaleReason,
+    ApprovalCoverage, StaleReason, approval_coverage, approval_coverage_at,
+    resolve_new_review_base, resolve_review_range, resolve_target_commit,
 };
-use seal_core::scm::{git_diff_section_path, ScmKind, ScmRepo};
+use seal_core::scm::{ScmKind, ScmRepo, git_diff_section_path};
 use seal_core::sealignore::{AllFilesIgnoredError, SealIgnore};
 
 /// Shorten a commit hash for display. Non-hash revisions pass through.
@@ -104,7 +104,6 @@ fn parse_positive_duration(value: &str, unit: &str) -> Result<i64> {
 /// # Arguments
 /// * `seal_root` - Path to main repo (where .seal/ lives)
 /// * `workspace_root` - Path to current workspace (for jj @ resolution)
-#[tracing::instrument(skip(seal_root, scm, format, description, reviewers), fields(title = %title))]
 pub fn run_reviews_create(
     seal_root: &Path,
     scm: &dyn ScmRepo,
@@ -281,7 +280,6 @@ pub fn run_reviews_show(repo_root: &Path, review_id: &str, format: OutputFormat)
 }
 
 /// Request reviewers for a review.
-#[tracing::instrument(skip(repo_root, scm, format))]
 pub fn run_reviews_request(
     repo_root: &Path,
     scm: &dyn ScmRepo,
@@ -328,24 +326,20 @@ pub fn run_reviews_request(
     let formatter = Formatter::new(format);
     formatter.print(&result)?;
 
-    if format != OutputFormat::Json {
-        if let Some(coverage) = &coverage {
-            if coverage.is_stale() {
-                println!();
-                println!(
-                    "Warning: this review is still marked approved, but the approval does not"
-                );
-                println!("cover the current code. seal will refuse to mark it merged until a");
-                println!("reviewer votes again.");
-            }
-        }
+    if format != OutputFormat::Json
+        && let Some(coverage) = &coverage
+        && coverage.is_stale()
+    {
+        println!();
+        println!("Warning: this review is still marked approved, but the approval does not");
+        println!("cover the current code. seal will refuse to mark it merged until a");
+        println!("reviewer votes again.");
     }
 
     Ok(())
 }
 
 /// Move an existing review to the current workspace target.
-#[tracing::instrument(skip(repo_root, scm, format))]
 pub fn run_reviews_retarget(
     repo_root: &Path,
     scm: &dyn ScmRepo,
@@ -375,17 +369,17 @@ pub fn run_reviews_retarget(
             format!("Ask each reviewer to inspect the new target and run 'seal lgtm {review_id}'"),
         ],
     });
-    if retargeted.base_changed {
-        if let Some(object) = result.as_object_mut() {
-            object.insert(
-                "old_base_commit".to_string(),
-                serde_json::json!(retargeted.old_base_commit),
-            );
-            object.insert(
-                "new_base_commit".to_string(),
-                serde_json::json!(retargeted.new_base_commit),
-            );
-        }
+    if retargeted.base_changed
+        && let Some(object) = result.as_object_mut()
+    {
+        object.insert(
+            "old_base_commit".to_string(),
+            serde_json::json!(retargeted.old_base_commit),
+        );
+        object.insert(
+            "new_base_commit".to_string(),
+            serde_json::json!(retargeted.new_base_commit),
+        );
     }
 
     let formatter = Formatter::new(format);
@@ -597,7 +591,6 @@ pub fn run_reviews_merge(
 }
 
 /// Vote LGTM on a review.
-#[tracing::instrument(skip(repo_root, scm, format, message))]
 pub fn run_lgtm(
     repo_root: &Path,
     scm: &dyn ScmRepo,
@@ -619,7 +612,6 @@ pub fn run_lgtm(
 }
 
 /// Block a review (request changes).
-#[tracing::instrument(skip(repo_root, scm, format, reason))]
 pub fn run_block(
     repo_root: &Path,
     scm: &dyn ScmRepo,
@@ -748,7 +740,6 @@ fn run_vote(
 /// * `seal_root` - Path to main repo (where .seal/ lives)
 /// * `workspace_root` - Path to current workspace (for jj @ resolution)
 /// * `since` - Optional filter to only show activity after this time
-#[tracing::instrument(skip(seal_root, scm, format))]
 pub fn run_review(
     seal_root: &Path,
     scm: &dyn ScmRepo,
@@ -779,10 +770,10 @@ pub fn run_review(
             std::collections::HashMap::new();
         if context_lines > 0 || include_diffs {
             for thread in &threads {
-                if !file_cache.contains_key(&thread.file_path) {
-                    if let Ok(contents) = scm.show_file(&commit_ref, &thread.file_path) {
-                        file_cache.insert(thread.file_path.clone(), contents);
-                    }
+                if !file_cache.contains_key(&thread.file_path)
+                    && let Ok(contents) = scm.show_file(&commit_ref, &thread.file_path)
+                {
+                    file_cache.insert(thread.file_path.clone(), contents);
                 }
             }
         }
@@ -918,10 +909,10 @@ pub fn run_review(
         std::collections::HashMap::new();
     if include_diffs {
         for thread in &threads {
-            if !file_cache.contains_key(&thread.file_path) {
-                if let Ok(contents) = scm.show_file(&commit_ref, &thread.file_path) {
-                    file_cache.insert(thread.file_path.clone(), contents);
-                }
+            if !file_cache.contains_key(&thread.file_path)
+                && let Ok(contents) = scm.show_file(&commit_ref, &thread.file_path)
+            {
+                file_cache.insert(thread.file_path.clone(), contents);
             }
         }
     }
@@ -1013,21 +1004,18 @@ pub fn run_review(
 
             // Show code context if requested: the thread's lines in the
             // target, or for an outdated thread the code it was written on.
-            if context_lines > 0 {
-                if let Some((commit, anchor_start, anchor_end)) =
+            if context_lines > 0
+                && let Some((commit, anchor_start, anchor_end)) =
                     context_source(&thread, &location, &commit_ref)
-                {
-                    if let Ok(ctx) =
-                        extract_context(scm, &file, commit, anchor_start, anchor_end, context_lines)
-                    {
-                        if commit != commit_ref {
-                            println!("    (code as commented, at {})", short_commit(commit));
-                        }
-                        // Indent the context
-                        for line in format_context(&ctx).lines() {
-                            println!("  {line}");
-                        }
-                    }
+                && let Ok(ctx) =
+                    extract_context(scm, &file, commit, anchor_start, anchor_end, context_lines)
+            {
+                if commit != commit_ref {
+                    println!("    (code as commented, at {})", short_commit(commit));
+                }
+                // Indent the context
+                for line in format_context(&ctx).lines() {
+                    println!("  {line}");
                 }
             }
 
@@ -1121,7 +1109,6 @@ fn print_file_diffs_text(
 }
 
 /// Show inbox - reviews and threads needing the agent's attention.
-#[tracing::instrument(skip(repo_root, format))]
 pub fn run_inbox(repo_root: &Path, agent: &str, format: OutputFormat) -> Result<()> {
     ensure_initialized(repo_root)?;
 
@@ -1144,7 +1131,7 @@ pub fn run_inbox(repo_root: &Path, agent: &str, format: OutputFormat) -> Result<
         return Ok(());
     }
 
-    println!("Inbox for {} ({} items)", agent, total_items);
+    println!("Inbox for {agent} ({total_items} items)");
     println!();
 
     // Section 1: Reviews awaiting vote
@@ -1463,10 +1450,10 @@ fn split_diff_by_file(full_diff: &str) -> std::collections::HashMap<&str, &str> 
             // Flush previous file
             if let Some(start) = current_start {
                 let section = &full_diff[start..byte_offset];
-                if !section.trim().is_empty() {
-                    if let Some(file) = git_diff_section_path(section) {
-                        result.insert(file, section);
-                    }
+                if !section.trim().is_empty()
+                    && let Some(file) = git_diff_section_path(section)
+                {
+                    result.insert(file, section);
                 }
             }
             current_start = Some(byte_offset);
@@ -1476,10 +1463,10 @@ fn split_diff_by_file(full_diff: &str) -> std::collections::HashMap<&str, &str> 
     // Flush last file
     if let Some(start) = current_start {
         let section = &full_diff[start..];
-        if !section.trim().is_empty() {
-            if let Some(file) = git_diff_section_path(section) {
-                result.insert(file, section);
-            }
+        if !section.trim().is_empty()
+            && let Some(file) = git_diff_section_path(section)
+        {
+            result.insert(file, section);
         }
     }
 
@@ -1516,10 +1503,9 @@ fn parse_hunk_ranges(diff: &str) -> Vec<(u32, u32)> {
 
             if let Some((start_str, count_str)) = range_str.split_once(',') {
                 if let (Ok(start), Ok(count)) = (start_str.parse::<u32>(), count_str.parse::<u32>())
+                    && count > 0
                 {
-                    if count > 0 {
-                        ranges.push((start, start + count - 1));
-                    }
+                    ranges.push((start, start + count - 1));
                 }
             } else if let Ok(start) = range_str.parse::<u32>() {
                 // Single line hunk: +start (count=1 implied)
@@ -2032,10 +2018,11 @@ mod merge_gate_tests {
             ],
         );
         let scm = GitRepo::new(wt.clone());
-        assert!(scm
-            .current_anchor()
-            .expect("anchor")
-            .starts_with("detached:"));
+        assert!(
+            scm.current_anchor()
+                .expect("anchor")
+                .starts_with("detached:")
+        );
         let review_id = approved_review(&wt, &scm);
         std::fs::write(wt.join("src/lib.rs"), "pub fn evil() {}\n").expect("write");
         commit_all(&wt, "after lgtm");

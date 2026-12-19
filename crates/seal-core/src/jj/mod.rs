@@ -5,10 +5,10 @@
 pub mod context;
 pub mod drift;
 
-pub use context::{extract_context, format_context, CodeContext, ContextLine};
-pub use drift::{calculate_drift, DriftResult, RangeDrift};
+pub use context::{CodeContext, ContextLine, extract_context, format_context};
+pub use drift::{DriftResult, RangeDrift, calculate_drift};
 
-use anyhow::{bail, Context, Result};
+use anyhow::{Context, Result, bail};
 use std::fs;
 use std::path::{Path, PathBuf};
 use std::process::Command;
@@ -959,9 +959,11 @@ mod tests {
         // /tmp is unlikely to be inside a jj repo
         let result = resolve_workspace_root(Path::new("/tmp"));
         assert!(result.is_err());
-        assert!(result
-            .unwrap_err()
-            .to_string()
-            .contains("Not in a jj repository"));
+        assert!(
+            result
+                .unwrap_err()
+                .to_string()
+                .contains("Not in a jj repository")
+        );
     }
 }

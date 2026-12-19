@@ -4,7 +4,7 @@ use anyhow::{Context, Result};
 use std::fs;
 use std::path::Path;
 
-use seal_core::version::{detect_version, write_version_file, DataVersion};
+use seal_core::version::{DataVersion, detect_version, write_version_file};
 
 /// The directory name for seal data
 pub const SEAL_DIR: &str = ".seal";

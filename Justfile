@@ -15,7 +15,11 @@ clippy:
   cargo clippy --workspace --all-targets -- -D warnings
 
 test:
-  cargo test --workspace
+  @if command -v cargo-nextest >/dev/null 2>&1; then \
+    cargo nextest run --workspace && cargo test --workspace --doc; \
+  else \
+    cargo test --workspace; \
+  fi
 
 # Run Kani proof harnesses (cfg(kani) modules). Requires cargo-kani.
 kani *ARGS:
