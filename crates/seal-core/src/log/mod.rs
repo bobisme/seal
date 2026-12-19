@@ -1081,7 +1081,7 @@ mod tests {
     fn test_list_review_ids_empty() {
         let dir = tempdir().unwrap();
         let ids = list_review_ids(dir.path()).unwrap();
-        assert!(ids.is_empty());
+        assert_eq!(ids, Vec::<String>::new());
     }
 
     #[test]

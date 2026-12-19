@@ -1776,14 +1776,14 @@ diff --git a/src/main.rs b/src/main.rs
         // Deletion-only hunk: +start,0 means no new lines
         let diff = "@@ -10,3 +10,0 @@ fn bar() {\n-removed\n";
         let ranges = parse_hunk_ranges(diff);
-        assert!(ranges.is_empty());
+        assert_eq!(ranges, []);
     }
 
     #[test]
     fn test_parse_hunk_ranges_no_hunks() {
         let diff = "diff --git a/file b/file\n--- a/file\n+++ b/file\n";
         let ranges = parse_hunk_ranges(diff);
-        assert!(ranges.is_empty());
+        assert_eq!(ranges, []);
     }
 
     #[test]

@@ -434,7 +434,7 @@ mod tests {
         };
 
         let formatted = format_context(&ctx);
-        assert!(formatted.is_empty());
+        assert_eq!(formatted, "");
     }
 
     #[test]

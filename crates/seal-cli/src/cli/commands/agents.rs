@@ -238,7 +238,7 @@ mod tests {
     #[test]
     fn test_get_crit_instructions_not_empty() {
         let instructions = get_crit_instructions();
-        assert!(!instructions.is_empty());
+        assert_ne!(instructions, "");
         assert!(instructions.contains("seal"));
         assert!(instructions.contains("reviews"));
         assert!(instructions.contains("threads"));

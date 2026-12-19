@@ -264,7 +264,7 @@ mod tests {
         let text_formatter = Formatter::new(OutputFormat::Text);
         let text_output = text_formatter.format(&data).expect("Text failed");
         // Text should produce some output
-        assert!(!text_output.is_empty());
+        assert_ne!(text_output, "");
     }
 
     #[test]
@@ -324,7 +324,7 @@ mod tests {
         // Pretty output should contain the field values
         assert!(output.contains("test-item") || output.contains("name"));
         assert!(output.contains("42") || output.contains("count"));
-        assert!(!output.is_empty());
+        assert_ne!(output, "");
     }
 
     #[test]

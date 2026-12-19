@@ -261,7 +261,6 @@ impl ProjectionModel {
                         abandon_reason: None,
                     },
                 );
-                Ok(())
             }
             // apply_review_retargeted: bail if the commits are equal and no new
             // base is given; otherwise a
@@ -298,7 +297,6 @@ impl ProjectionModel {
                     }
                 }
                 self.votes.retain(|(rid, _), _| rid != &e.review_id);
-                Ok(())
             }
             // apply_reviewers_requested: one upsert per reviewer, no status
             // guard. The FK to reviews fails on the first reviewer when the review
@@ -316,7 +314,6 @@ impl ProjectionModel {
                         },
                     );
                 }
-                Ok(())
             }
             // apply_reviewer_voted: upsert keyed by (review, envelope author),
             // no status guard (votes on merged reviews are recorded). FK error
@@ -334,7 +331,6 @@ impl ProjectionModel {
                         voted_commit: e.target_commit.clone(),
                     },
                 );
-                Ok(())
             }
             // apply_review_approved: guarded UPDATE; missing review or inactive
             // status is a silent no-op.
@@ -346,14 +342,12 @@ impl ProjectionModel {
                     author,
                     |_| {},
                 );
-                Ok(())
             }
             // apply_review_merged: guarded UPDATE, also sets final_commit.
             Event::ReviewMerged(e) => {
                 self.lifecycle_update(&e.review_id, &LifecycleEvent::Merge, &ts, author, |row| {
                     row.final_commit = Some(e.final_commit.clone());
                 });
-                Ok(())
             }
             // apply_review_abandoned: guarded UPDATE, also sets abandon_reason
             // (NULL overwrites).
@@ -361,7 +355,6 @@ impl ProjectionModel {
                 self.lifecycle_update(&e.review_id, &LifecycleEvent::Abandon, &ts, author, |row| {
                     row.abandon_reason.clone_from(&e.reason);
                 });
-                Ok(())
             }
             // apply_thread_created: INSERT OR IGNORE. An existing thread_id wins
             // (even if the event names another, or a missing, review). A new
@@ -396,7 +389,6 @@ impl ProjectionModel {
                         next_comment_number: 1,
                     },
                 );
-                Ok(())
             }
             // apply_thread_resolved: UPDATE ... WHERE status = 'open'. No review
             // status guard; missing thread is a no-op.
@@ -407,7 +399,6 @@ impl ProjectionModel {
                     t.status_changed_by = Some(author.to_string());
                     t.resolve_reason.clone_from(&e.reason);
                 }
-                Ok(())
             }
             // apply_thread_reopened: UPDATE ... WHERE status = 'resolved'.
             Event::ThreadReopened(e) => {
@@ -417,7 +408,6 @@ impl ProjectionModel {
                     t.status_changed_by = Some(author.to_string());
                     t.reopen_reason.clone_from(&e.reason);
                 }
-                Ok(())
             }
             // apply_comment_added: INSERT OR IGNORE (existing comment_id wins,
             // whatever thread it names); FK error for a new comment on a missing
@@ -440,9 +430,9 @@ impl ProjectionModel {
                         created_at: ts,
                     },
                 );
-                Ok(())
             }
         }
+        Ok(())
     }
 
     /// Shared shape of the three guarded, non-failing status UPDATEs.

@@ -923,7 +923,7 @@ mod tests {
         // Files is a Vec<String>, each entry is a path
         let files = files.unwrap();
         for file in &files {
-            assert!(!file.is_empty());
+            assert_ne!(file, "");
             assert!(!file.contains('\n'));
         }
     }

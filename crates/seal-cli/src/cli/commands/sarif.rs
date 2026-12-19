@@ -156,12 +156,11 @@ fn compute_fingerprint(result: &SarifResult, tool_name: &str) -> String {
         .locations
         .first()
         .and_then(|l| l.physical_location.as_ref())
-        .map(|p| {
+        .map_or_else(String::new, |p| {
             let uri = p.artifact_location.as_ref().map_or("", |a| a.uri.as_str());
             let line = p.region.as_ref().and_then(|r| r.start_line).unwrap_or(0);
             format!("{uri}:{line}")
-        })
-        .unwrap_or_default();
+        });
     let rule = result.rule_id.as_deref().unwrap_or("");
     let msg = result.message.text.as_deref().unwrap_or("");
     let key = format!("{tool_name}|{rule}|{loc_key}|{msg}");

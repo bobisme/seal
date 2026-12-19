@@ -712,15 +712,17 @@ pub fn color_lerp(a: Rgba, b: Rgba, t: f32) -> Rgba {
 pub fn color_blend_over(fg: Rgba, bg: Rgba) -> Rgba {
     let src_a = fg.a.clamp(0.0, 1.0);
     let dst_a = bg.a.clamp(0.0, 1.0);
-    let out_a = src_a + dst_a * (1.0 - src_a);
+    let remaining_alpha = 1.0 - src_a;
+    let visible_dst_a = dst_a * remaining_alpha;
+    let out_a = src_a + visible_dst_a;
 
     if out_a <= 0.0 {
         return Rgba::TRANSPARENT;
     }
 
-    let out_r = fg.r.mul_add(src_a, bg.r * dst_a * (1.0 - src_a)) / out_a;
-    let out_g = fg.g.mul_add(src_a, bg.g * dst_a * (1.0 - src_a)) / out_a;
-    let out_b = fg.b.mul_add(src_a, bg.b * dst_a * (1.0 - src_a)) / out_a;
+    let out_r = fg.r.mul_add(src_a, bg.r * dst_a * remaining_alpha) / out_a;
+    let out_g = fg.g.mul_add(src_a, bg.g * dst_a * remaining_alpha) / out_a;
+    let out_b = fg.b.mul_add(src_a, bg.b * dst_a * remaining_alpha) / out_a;
     Rgba::new(out_r, out_g, out_b, out_a)
 }
 

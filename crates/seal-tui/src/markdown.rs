@@ -774,13 +774,13 @@ mod tests {
         let lines = render_markdown("Before\n```rust\nfn main() {}\n```\nAfter", 40);
 
         assert_eq!(lines.len(), 6);
-        assert!(lines[1].fallback_text().is_empty());
+        assert_eq!(lines[1].fallback_text(), "");
         assert!(matches!(lines[2].style, MarkdownStyle::CodeMeta));
         assert!(matches!(
             lines[3].content,
             MarkdownContent::Highlighted { .. }
         ));
-        assert!(lines[4].fallback_text().is_empty());
+        assert_eq!(lines[4].fallback_text(), "");
     }
 
     #[test]

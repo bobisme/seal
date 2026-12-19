@@ -1098,7 +1098,7 @@ mod tests {
 
         // cr-002 should have empty reviewers
         let r2 = reviews.iter().find(|r| r.review_id == "cr-002").unwrap();
-        assert!(r2.reviewers.is_empty());
+        assert_eq!(r2.reviewers, Vec::<String>::new());
     }
 
     // ========================================================================
